@@ -4,6 +4,13 @@ Release history for `@andares/babylite`, newest first. `pnpm release <bump>`
 prepends the section for each release — the commit subjects since the previous
 tag — so this file and the GitHub Release always cover the same range.
 
+## [2.0.0] - 2026-11-03
+
+- Ship the fetcher, and map the concepts onto Unity and Godot
+- Verify cleanly without the fetched snapshot
+- Turn the repository into a multi-skill collection
+- Point the local install at the standard CLI, not a bespoke script
+
 ## [1.1.2] - 2026-10-17
 
 - Drop the release gates: the prohibition is a rule, not a lock
