@@ -24,7 +24,7 @@
 
 - 本 skill 蒸馏所依据的上游内容，抓取日期为 **2026-11-03**（34 个概念页）。
 - 站点会更新（新增概念、调整数值），本仓库的笔记未必同步。
-- **需要逐字原文时抓本地副本**（不入 git、不进 npm 包）：
+- **需要逐字原文时抓本地副本**（脚本在源码仓库的 `scripts/` 下，不随 skill 安装；产物不入 git、不进 npm 包）：
 
 ```bash
 node scripts/fetch-gamedev.mjs            # → skills/gamedev-cheatsheet/references/raw-doc/

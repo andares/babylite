@@ -222,18 +222,25 @@ for (const relPath of markdownFiles) {
     const token = match[1].trim();
     if (!token.startsWith('references/')) continue;
     if (/[*<>]/.test(token)) continue; // glob or placeholder, not a concrete path
+
+    // The fetched upstream snapshot is *designed* to be absent until someone runs
+    // scripts/fetch-gamedev.mjs, so a clean checkout must still verify.
+    const tokenNormalized = token.replace(/\/$/, '');
+    if (owner !== undefined) {
+      const asPath = `skills/${owner}/${tokenNormalized}`;
+      if (`${asPath}/`.startsWith(FETCHED_SNAPSHOT)) continue;
+    }
+
     if (owner === undefined) {
-      // 根目录文档描述的是整个合集，像 `references/INDEX.md` 这种“每个 skill 都有”的写法是合法的。
-      // 只要它能在某个 skill 下解析，就放行；一个都不匹配才是真坏链接。
-      const provided = skillNames.some((name) =>
-        existsSync(resolve(SKILLS_DIR, name, token.replace(/\/$/, ''))),
-      );
+      // Root-level docs describe the whole collection: `references/INDEX.md` is fine when
+      // some skill provides it; matching none at all is a real broken path.
+      const provided = skillNames.some((name) => existsSync(resolve(SKILLS_DIR, name, tokenNormalized)));
       if (!provided) {
         fail('path-mention', `${relPath} references \`${token}\` but no skills/<name>/ provides it`);
       }
       continue;
     }
-    const target = resolve(ROOT, `skills/${owner}`, token.replace(/\/$/, ''));
+    const target = resolve(ROOT, `skills/${owner}`, tokenNormalized);
     if (!existsSync(target)) {
       fail('path-mention', `${relPath} references missing \`${token}\``);
     } else if (token.endsWith('/') && !statSync(target).isDirectory()) {

@@ -16,7 +16,7 @@ metadata:
 
 > **性质**：这是**自撰的蒸馏笔记**，不是对上游站点的转载。原文（含交互式动画与逐字 prompt）在
 > <https://gamedev-cheatsheet.com/>，版权归作者 Nicolas Zullo，本仓库不复制它的文字。
-> 需要逐字原文时，用 `scripts/fetch-gamedev.mjs` 在本地抓一份个人副本（见[第 4 跳](#检索协议)）。
+> 需要逐字原文时，用**源码仓库**里的 `scripts/fetch-gamedev.mjs` 抓一份个人副本（该脚本不随 skill 安装，见[第 4 跳](#检索协议)）。
 
 ## 路径约定
 
@@ -39,10 +39,10 @@ metadata:
 | 1 | `references/INDEX.md` — 症状/触发词（中/英）→ 概念文件 + 关键数字 | 已知该看哪个概念即停 |
 | 2 | `references/concepts/NN-*.md` — 数值区间 + 实现骨架 + 坑 + 自检 | 拿到可照抄的骨架与参数即停 |
 | 3 | `references/checklists/*.md` — 跨概念清单（帧预算、手感调参、性能排查） | 需要系统性排查/验收时 |
-| 4 | 本地原文快照（可选）：`node scripts/fetch-gamedev.mjs` 生成的 `references/raw-doc/` | 需要上游逐字措辞/可视化示例说明时 |
+| 4 | 本地原文快照（可选）：在源码仓库跑 `node scripts/fetch-gamedev.mjs`，产物落在 `references/raw-doc/` | 需要上游逐字措辞/可视化示例说明时 |
 | 5 | 上游在线站点 <https://gamedev-cheatsheet.com/> | 本地缺失、或要确认概念是否已更新（快照日期见 frontmatter） |
 
-按需逐跳，不要一次读一堆文件。**第 4 跳默认不存在**：`raw-doc/` 是抓取产物（git-ignored、也不随 npm 包分发），
+按需逐跳，不要一次读一堆文件。**第 4 跳默认不存在**：`raw-doc/` 是抓取产物（git-ignored、也不随 npm 包分发，抓取脚本只在源码仓库里），
 冠以"个人副本"，只在你自己抓过之后可读。
 
 本地检索示例（`<base>` 换成 skill base directory 的绝对路径）：
