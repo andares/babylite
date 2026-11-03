@@ -12,7 +12,7 @@ entry point plus a `references/` pack that an agent can read offline, grep, and 
 | Skill | Answers | Ships |
 | --- | --- | --- |
 | [`babylite`](skills/babylite/SKILL.md) | "Which `@babylonjs/lite` API produces this effect, and what are the traps?" | snapshot of all 61 official Babylon Lite doc pages + a 13-topic effect index |
-| [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "How is this game mechanic built, what numbers should it use, why does it feel wrong?" | 34 distilled concept notes (3D, game feel, systems, performance) + 3 checklists |
+| [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "How is this game mechanic built, what numbers should it use, why does it feel wrong?" | 34 distilled concept notes (3D, game feel, systems, performance) + Unity/Godot C# mappings + 3 checklists |
 
 ```bash
 npx @andares/babylite install        # both skills → ~/.agents/skills/<name>
@@ -46,13 +46,16 @@ skills/
 │       └── raw-doc/             # hop 3: full markdown snapshot of 61 official pages (greppable)
 └── gamedev-cheatsheet/
     ├── SKILL.md                 # entry: retrieval protocol + trap table + numbers-first rules
+    ├── scripts/
+    │   └── fetch-gamedev.mjs    # fetch a personal upstream snapshot (git-ignored output)
     └── references/
         ├── INDEX.md             # hop 1: symptom/trigger words → concept file + key numbers
         ├── README.md            # provenance, distillation policy, how to refresh
         ├── concepts/            # hop 2: 34 one-file notes (defaults, skeleton, pitfalls, self-check)
+        ├── engines/             # hop 3: Unity / Godot C# equivalents + comparison table
         └── checklists/          # hop 3: frame budget, game-feel tuning, performance review
 bin/babylite.mjs                 # installer CLI (copies skills into an agent's skill directory)
-scripts/                         # verify / release / GitHub Release / fetch-gamedev
+scripts/                         # verify / release / GitHub Release
 ```
 
 Layer division: **`INDEX.md` answers "which concept or API"**, **`topics/` and `concepts/` answer "how do I write
@@ -132,7 +135,7 @@ grep -n "跳跃\|jump\|buffer" skills/gamedev-cheatsheet/references/INDEX.md
 sed -n '1,40p' skills/gamedev-cheatsheet/references/concepts/10-coyote-time.md
 
 # gamedev-cheatsheet: optional personal snapshot of the upstream pages (git-ignored)
-node scripts/fetch-gamedev.mjs
+node skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs
 grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 ```
 
@@ -161,8 +164,9 @@ user asks for the latest docs).
   Sheet** by **Nicolas Zullo** (<https://gamedev-cheatsheet.com/>, [@NicolasZu](https://x.com/NicolasZu)), which
   carries **no reuse license**. This repository therefore does **not** redistribute that text: the notes are our
   own distillation (facts and numbers are not copyrightable; the expression is ours), and every concept links its
-  source page. `scripts/fetch-gamedev.mjs` fetches a **personal, git-ignored** copy for offline reading, and that
-  copy is excluded from the npm package. If the author grants a license, a verbatim snapshot can be shipped later.
+  source page. The skill ships `skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs`, which fetches a
+  **personal, git-ignored** copy for offline reading (an installed skill can run its own copy); that copy is
+  excluded from the npm package. If the author grants a license, a verbatim snapshot can be shipped later.
 - The curated content of this repository is released under [MIT](LICENSE).
 
 ## Development & release (maintainers)

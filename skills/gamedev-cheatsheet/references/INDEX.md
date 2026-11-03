@@ -58,6 +58,16 @@
 | 贴图切换导致断批 / 精灵图集 · texture atlas, sprite sheet | [33 texture-atlas](concepts/33-texture-atlas.md) | 一图集一材质 → 一批；2 px 起步的内边距 + 边缘外扩防 mip 渗色 | https://gamedev-cheatsheet.com/concepts/texture-atlas/ |
 | 大世界一次性加载 / 边界反复加载 · chunk streaming, world streaming | [34 chunk-streaming](concepts/34-chunk-streaming.md) | 固定块尺寸；卸载半径 > 加载半径（迟滞）；异步加载并给激活留预算 | https://gamedev-cheatsheet.com/concepts/chunk-streaming/ |
 
+## 具体引擎（第 3 跳）
+
+| 文件 | 内容 | 什么时候看 |
+| --- | --- | --- |
+| [engines/compare.md](engines/compare.md) | 34 个概念 → Unity / Godot 4 的 API 名对照 + 关键差异 | 想知道"这东西在 Unity/Godot 里叫什么" |
+| [engines/unity.md](engines/unity.md) | Unity（C#）短例程：移动/土狼/射线/命中冻结/无敌帧/相机/对象池/状态机/CCD | 要在 Unity 里落地 |
+| [engines/godot.md](engines/godot.md) | Godot 4（C#）同题例程 + Godot 特有坑（`snake_case` → `PascalCase`、`MoveAndSlide`、物理属性版本差异） | 要在 Godot 里落地 |
+
+> 例程**未经编译验证**，只是接线骨架；数值与坑仍以 `concepts/` 为准。
+
 ## 跨概念清单（第 3 跳）
 
 | 清单 | 什么时候用 |

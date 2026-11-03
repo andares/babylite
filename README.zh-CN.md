@@ -12,7 +12,7 @@ agent 可以离线读取、grep，并按"跳数"逐层检索。
 | Skill | 回答什么问题 | 装了什么 |
 | --- | --- | --- |
 | [`babylite`](skills/babylite/SKILL.md) | "`@babylonjs/lite` 里哪个 API 能做这个效果？有什么坑？" | 官方 61 页文档快照 + 13 个主题的效果索引 |
-| [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "这个玩法机制怎么写？参数给多少？为什么手感不对？" | 34 个概念的蒸馏笔记（3D / 手感 / 系统 / 性能）+ 3 份清单 |
+| [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "这个玩法机制怎么写？参数给多少？为什么手感不对？" | 34 个概念的蒸馏笔记（3D / 手感 / 系统 / 性能）+ Unity/Godot C# 对照 + 3 份清单 |
 
 ```bash
 npx @andares/babylite install        # 两个 skill → ~/.agents/skills/<name>
@@ -46,13 +46,16 @@ skills/
 │       └── raw-doc/             # 第 3 跳：官方 61 页 markdown 快照（可 grep）
 └── gamedev-cheatsheet/
     ├── SKILL.md                 # 入口：检索协议 + 陷阱表 + 数值优先铁律
+    ├── scripts/
+    │   └── fetch-gamedev.mjs    # 抓上游个人快照（产物 git-ignored）
     └── references/
         ├── INDEX.md             # 第 1 跳：症状/触发词 → 概念文件 + 关键数字
         ├── README.md            # 来源、蒸馏策略、刷新方式
         ├── concepts/            # 第 2 跳：34 个概念笔记（数值、骨架、坑、自检）
+        ├── engines/             # 第 3 跳：Unity / Godot C# 对照与例程
         └── checklists/          # 第 3 跳：帧预算、手感调参、性能复查
 bin/babylite.mjs                 # 安装器 CLI（把 skill 复制进 agent 的 skill 目录）
-scripts/                         # 校验 / 发布 / GitHub Release / 抓取上游
+scripts/                         # 校验 / 发布 / GitHub Release
 ```
 
 分层原则：**`INDEX.md` 回答"该看哪个概念/API"**，**`topics/` 与 `concepts/` 回答"具体怎么写"**，
@@ -124,7 +127,7 @@ grep -n "跳跃\|jump\|buffer" skills/gamedev-cheatsheet/references/INDEX.md
 sed -n '1,40p' skills/gamedev-cheatsheet/references/concepts/10-coyote-time.md
 
 # gamedev-cheatsheet：可选，抓一份上游页面个人副本（git-ignored，不进包）
-node scripts/fetch-gamedev.mjs
+node skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs
 grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 ```
 
@@ -149,8 +152,8 @@ grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 - **`gamedev-cheatsheet`**：概念清单、默认数值与交互动画来自 **Nicolas Zullo** 的 **Game Dev Cheat Sheet**
   （<https://gamedev-cheatsheet.com/>，[@NicolasZu](https://x.com/NicolasZu)），该站**没有开放许可**。
   因此本仓库**不转载**它的文字：笔记是自己的归纳（事实与数字不受版权保护，表达是自撰的），
-  每个概念挂源页链接。`scripts/fetch-gamedev.mjs` 抓的是**个人使用、git-ignored** 的副本，
-  也不进 npm 包。若作者日后给出授权，才可以把逐字快照纳入分发。
+  每个概念挂源页链接。skill 自带 `skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs`（装好后可直接跑它），抓的是
+  **个人使用、git-ignored** 的副本，也不进 npm 包。若作者日后给出授权，才可以把逐字快照纳入分发。
 - 本仓库的整理内容以 [MIT](LICENSE) 发布。
 
 ## 开发与发布（维护者）

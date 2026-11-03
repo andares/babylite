@@ -2,9 +2,14 @@
 /**
  * Fetches the upstream game-dev concept pages into a local markdown snapshot.
  *
- *   node scripts/fetch-gamedev.mjs                 # → skills/gamedev-cheatsheet/references/raw-doc/
- *   node scripts/fetch-gamedev.mjs --dir /tmp/snap # somewhere else
- *   node scripts/fetch-gamedev.mjs --check         # report what is stale, write nothing
+ *   node scripts/fetch-gamedev.mjs            # → ../references/raw-doc/ (inside this skill)
+ *   node scripts/fetch-gamedev.mjs --dir /tmp/snap
+ *   node scripts/fetch-gamedev.mjs --check    # report what is stale, write nothing
+ *
+ * This script ships with the skill — it is the one file under `scripts/` that is
+ * published — so an installed copy can refresh its own snapshot:
+ *
+ *   node ~/.agents/skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs
  *
  * Why this is a script and not shipped content: gamedev-cheatsheet.com is
  * © Nicolas Zullo with no reuse license, so this repository must not redistribute
@@ -21,9 +26,9 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// This file lives in <skill>/scripts/, so the skill base directory is one level up.
+const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://gamedev-cheatsheet.com';
-const SKILL = join(ROOT, 'skills/gamedev-cheatsheet');
 
 const args = process.argv.slice(2);
 const dirIndex = args.indexOf('--dir');

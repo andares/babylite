@@ -12,6 +12,14 @@
 5. **自检** —— 怎么验证改对了；
 6. **相关概念** —— 同一问题链上的其它概念。
 
+## 引擎对照层（`engines/`）
+
+- `engines/compare.md`：34 个概念 → Unity / Godot 4 的 API 名对照与差异说明。
+- `engines/unity.md` / `engines/godot.md`：C# 短例程（移动、土狼时间、射线、命中冻结、无敌帧、相机、对象池、
+  状态机、防隧穿），以及各引擎特有坑。
+- **未经编译验证**：仓库里没有 Unity / Godot 环境。版本基线 Unity 2022.3 LTS+ / Godot 4.3+ (.NET)，
+  属性可能随版本变化，使用前按安装版本核对。这一层只解决"怎么接线"，数值与机制仍以 `concepts/` 为准。
+
 ## 数据来源与版权（重要）
 
 - 概念清单、默认数值区间与视觉示例来自 **Game Dev Cheat Sheet** <https://gamedev-cheatsheet.com/>，
@@ -24,7 +32,7 @@
 
 - 本 skill 蒸馏所依据的上游内容，抓取日期为 **2026-11-03**（34 个概念页）。
 - 站点会更新（新增概念、调整数值），本仓库的笔记未必同步。
-- **需要逐字原文时抓本地副本**（脚本在源码仓库的 `scripts/` 下，不随 skill 安装；产物不入 git、不进 npm 包）：
+- **需要逐字原文时抓本地副本**（脚本随 skill 分发：`scripts/fetch-gamedev.mjs`；产物不入 git、不进 npm 包）：
 
 ```bash
 node scripts/fetch-gamedev.mjs            # → skills/gamedev-cheatsheet/references/raw-doc/

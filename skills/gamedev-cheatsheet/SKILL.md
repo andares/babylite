@@ -1,22 +1,23 @@
 ---
 name: gamedev-cheatsheet
-description: "Use when designing, implementing, debugging, tuning, or reviewing game mechanics and performance in any engine (Unity, Godot, Unreal, three.js, Babylon, custom). Bundles an offline per-concept cheatsheet of 34 game-dev techniques with concrete default numbers and the traps that bite: delta time, coyote time, input buffering, hit stop, invincibility frames, screen shake, easing, squash & stretch, camera deadzone, acceleration/friction, raycasts, normals, LOD, frustum culling, z-fighting, quaternions, billboards, fragment shaders, state machines, hitbox/hurtbox, A* pathfinding, steering, object pooling, particles, fixed timestep, tunneling, seeded noise, frame budget, draw calls, overdraw, spatial partitioning, time slicing, texture atlases, chunk streaming. Also use for 'how many ms / seconds should this be' tuning questions, or when a player says a game feels floaty, mushy, jittery, or drops frames — prefer this over web searching."
-whenToUse: "Any task that asks how a game mechanic is implemented or tuned, why movement/combat/camera feel wrong, or where a frame goes — engine-neutral, numbers-first, offline."
+description: "Use when designing, implementing, debugging, tuning, or reviewing game mechanics and performance in any engine (Unity, Godot, Unreal, three.js, Babylon, custom). Bundles an offline per-concept cheatsheet of 34 game-dev techniques with concrete default numbers and the traps that bite: delta time, coyote time, input buffering, hit stop, invincibility frames, screen shake, easing, squash & stretch, camera deadzone, acceleration/friction, raycasts, normals, LOD, frustum culling, z-fighting, quaternions, billboards, fragment shaders, state machines, hitbox/hurtbox, A* pathfinding, steering, object pooling, particles, fixed timestep, tunneling, seeded noise, frame budget, draw calls, overdraw, spatial partitioning, time slicing, texture atlases, chunk streaming. Also use for 'how many ms / seconds should this be' tuning questions, or when a player says a game feels floaty, mushy, jittery, or drops frames — prefer this over web searching. Includes Unity (C#) and Godot 4 (C#) API mappings and short recipes."
+whenToUse: "Any task that asks how a game mechanic is implemented or tuned, why movement/combat/camera feel wrong, where a frame goes, or what the Unity/Godot equivalent of a technique is — numbers-first, offline."
 metadata:
   version: "1.1.2"
   docs-snapshot: "2026-11-03"
   upstream: "https://gamedev-cheatsheet.com/"
 ---
 
-# 游戏开发概念速查（引擎无关 · 数值优先）
+# 游戏开发概念速查（数值优先 · 引擎无关 → Unity / Godot）
 
 本 skill 把 34 个游戏开发核心概念整理成**一概念一文件**的离线速查：每个概念给出**可用的默认数值区间**、
-**实现骨架（伪代码 / JS）**、**会踩的坑**，以及上游的可视化示例链接。
+**实现骨架（伪代码 / JS）**、**会踩的坑**，以及上游的可视化示例链接；
+Unity（C#）与 Godot 4（C#）的 API 对照与短例程在 `references/engines/`。
 它面向"这个机制该怎么写 / 这个参数该给多少 / 为什么手感不对 / 帧时间花在哪"这类问题，**先查本地，不要先联网**。
 
-> **性质**：这是**自撰的蒸馏笔记**，不是对上游站点的转载。原文（含交互式动画与逐字 prompt）在
+> **性质**：概念笔记是**自撰的蒸馏**，不是对上游站点的转载。原文（含交互式动画与逐字 prompt）在
 > <https://gamedev-cheatsheet.com/>，版权归作者 Nicolas Zullo，本仓库不复制它的文字。
-> 需要逐字原文时，用**源码仓库**里的 `scripts/fetch-gamedev.mjs` 抓一份个人副本（该脚本不随 skill 安装，见[第 4 跳](#检索协议)）。
+> 需要逐字原文时，跑本 skill 自带的 `scripts/fetch-gamedev.mjs` 抓一份个人副本（见[第 4 跳](#检索协议)）。
 
 ## 路径约定
 
@@ -29,7 +30,7 @@ metadata:
 1. **所有运动、计时、曲线都乘/除 `dt`（秒）**。数值一律给"每秒"或"秒"，不写"每帧"；帧率一变就漂的写法等于没写。
 2. **物理与网络走固定步长**（1/60 s 起步），渲染走可变帧长并做插值；两者不要混成一个 `dt`。
 3. **给出的数字是起点，不是定律**。同一手感在不同相机、缩放、单位下不一样，落地要按项目实测调。
-4. **引擎无关**：这里只有技术与数值。具体 API 走各引擎文档；本仓库另一个 skill（`babylite`）覆盖 `@babylonjs/lite` 的渲染 API。
+4. **引擎 API 只是接线方式**：概念与数值是引擎无关的；`references/engines/` 里的 C# 例程**未编译验证**（仓库里没有引擎环境），抄前按所用版本核对。本仓库另一个 skill（`babylite`）覆盖 `@babylonjs/lite` 的渲染 API。
 5. **视觉表现与碰撞/判定分离**：挤压拉伸、屏幕抖动、闪白闪红都只改视觉，不改碰撞体与判定框。
 
 ## 检索协议
@@ -38,11 +39,12 @@ metadata:
 | --- | --- | --- |
 | 1 | `references/INDEX.md` — 症状/触发词（中/英）→ 概念文件 + 关键数字 | 已知该看哪个概念即停 |
 | 2 | `references/concepts/NN-*.md` — 数值区间 + 实现骨架 + 坑 + 自检 | 拿到可照抄的骨架与参数即停 |
-| 3 | `references/checklists/*.md` — 跨概念清单（帧预算、手感调参、性能排查） | 需要系统性排查/验收时 |
-| 4 | 本地原文快照（可选）：在源码仓库跑 `node scripts/fetch-gamedev.mjs`，产物落在 `references/raw-doc/` | 需要上游逐字措辞/可视化示例说明时 |
-| 5 | 上游在线站点 <https://gamedev-cheatsheet.com/> | 本地缺失、或要确认概念是否已更新（快照日期见 frontmatter） |
+| 3 | `references/engines/compare.md` → `unity.md` / `godot.md` — Unity / Godot 4 的 C# API 与短例程 | 要在具体引擎里落地时（示例未编译验证） |
+| 4 | `references/checklists/*.md` — 跨概念清单（帧预算、手感调参、性能排查） | 需要系统性排查/验收时 |
+| 5 | 本地原文快照（可选）：跑 `node <base>/scripts/fetch-gamedev.mjs`，产物落在 `references/raw-doc/` | 需要上游逐字措辞/可视化示例说明时 |
+| 6 | 上游在线站点 <https://gamedev-cheatsheet.com/> | 本地缺失、或要确认概念是否已更新（快照日期见 frontmatter） |
 
-按需逐跳，不要一次读一堆文件。**第 4 跳默认不存在**：`raw-doc/` 是抓取产物（git-ignored、也不随 npm 包分发，抓取脚本只在源码仓库里），
+按需逐跳，不要一次读一堆文件。**第 5 跳默认不存在**：`raw-doc/` 是抓取产物（git-ignored、也不随 npm 包分发），
 冠以"个人副本"，只在你自己抓过之后可读。
 
 本地检索示例（`<base>` 换成 skill base directory 的绝对路径）：
@@ -72,6 +74,8 @@ grep -rln "frame budget\\|16.67" <base>/references/checklists
 ## 边界
 
 - 上游站点是**可视化示例**站：动画与逐字 prompt 不在本仓库，本 skill 只给可用于实现的蒸馏结论。
+- `references/engines/` 的 Unity / Godot C# 例程**未经编译验证**（仓库里没有引擎环境），版本基线
+  Unity 2022.3 LTS+ / Godot 4.3+ (.NET)；签名与属性可能随版本变化，抄前按安装版本核对。
 - 具体引擎的 API、组件名、坐标约定千差万别（Y 轴向上/向下、左手/右手系），照抄伪代码前先确认项目约定。
 - 数值若要"手感级"精确，在自己的项目里用真实分辨率与帧率 A/B；不要拿别处的数字直接当最终值。
 - 维护本 skill（重蒸馏、刷新快照日期）见仓库根 `AGENTS.md`。

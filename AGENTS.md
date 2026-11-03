@@ -67,21 +67,23 @@
 │           ├── INDEX.md              # 第 1 跳：症状/触发词 → 概念文件 + 关键数字 + 源页
 │           ├── README.md             # 来源、蒸馏策略、版权说明、刷新方式
 │           ├── concepts/             # 第 2 跳：34 个概念笔记（数值区间 / 骨架 / 坑 / 自检）
+│           ├── engines/              # 第 3 跳：Unity / Godot C# 对照表与例程（示例，未编译验证）
 │           └── checklists/           # 第 3 跳：帧预算、手感调参、性能复查
 ├── AGENTS.md                         # 本文件：项目说明与维护流程
-├── README.md                         # 面向人的介绍（**英文，默认展示的那一份**，见约定 13）
+├── README.md                         # 面向人的介绍（**英文，默认展示的那一份**，见约定 14）
 ├── README.zh-CN.md                   # 同一份说明的中文版
-├── CHANGELOG.md                      # 版本变更记录（每个 release 自动 prepend 一节，见约定 14）
+├── CHANGELOG.md                      # 版本变更记录（每个 release 自动 prepend 一节，见约定 17）
 ├── LICENSE
-├── package.json                      # npm 包 @andares/babylite（发布与版本，见约定 8–9）
+├── package.json                      # npm 包 @andares/babylite（发布与版本，见约定 9–10）
 ├── pnpm-lock.yaml                    # pnpm 锁文件（本仓库只用 pnpm）
 ├── bin/babylite.mjs                  # 安装器 CLI：把 skill 复制进 agent 的 skill 目录
 └── scripts/
     ├── verify-docs.mjs               # 校验：布局、链接、路径、版本、双 README、CHANGELOG
     ├── publish.mjs                   # 一键发布（递增所有 skill + 包版本 → 提交 + tag → 发布 → push）
     ├── github-release.mjs            # 给已推送的 tag 建/补建 GitHub Release（幂等）
-    ├── tag-current.mjs               # 给当前版本打本地 tag（已存在则跳过）
-    └── fetch-gamedev.mjs             # 抓上游概念页到本地快照（git-ignored，不进包）
+    └── tag-current.mjs               # 给当前版本打本地 tag（已存在则跳过）
+skills/gamedev-cheatsheet/scripts/
+└── fetch-gamedev.mjs                 # 随 skill 分发：抓上游概念页到本地快照（产物 git-ignored，不进包）
 ```
 
 每个 skill 内部的分层含义相同：
@@ -157,7 +159,11 @@
     抓取产物 `skills/gamedev-cheatsheet/references/raw-doc/` 必须留在 `.gitignore` 里，且**不得被 `files` 覆盖**
     （它是 `files` 白名单之外的东西，不要为了“方便发布”把 `skills` 整个目录写进去）。
     若日后拿到作者授权，改这条约定后才可以把逐字快照纳入分发。
-16. **`CHANGELOG.md` 顶部版本 = `package.json` 版本**：每个 release 由 `publish.mjs` 在顶部插入一节
+16. **引擎例程只是接线骨架，且必须标注"未经编译验证"**：`skills/gamedev-cheatsheet/references/engines/`
+    下的 Unity / Godot C# 示例**不得**被描述成"官方推荐签名"或"已测试"；每个文件要保留版本基线
+    （Unity 2022.3 LTS+ / Godot 4.3+ (.NET)）与免责声明，机制与数值仍以 `concepts/` 为准。
+    `verify-docs.mjs` 会检查这些文件是否仍带声明。
+17. **`CHANGELOG.md` 顶部版本 = `package.json` 版本**：每个 release 由 `publish.mjs` 在顶部插入一节
     （自上个 tag 以来的提交主题，与 GitHub Release 同一段范围），不要手改历史条目；
     `verify-docs.mjs` 会对照两处版本，因此 `prepublishOnly` 能把"漏写条目"的发布拦下来。
 
@@ -196,8 +202,8 @@ agent 被加载某个 skill 后，按它的 `SKILL.md` 检索协议走：
 
 ### 刷新 `gamedev-cheatsheet`（上游概念变更时）
 
-1. 抓一份本地快照用于比对：`pnpm fetch-gamedev`（输出到 `skills/gamedev-cheatsheet/references/raw-doc/`，
-   **git-ignored**）；用 `pnpm fetch-gamedev --check` 判断是否过期。
+1. 抓一份本地快照用于比对：`pnpm fetch-gamedev`（脚本在 `skills/gamedev-cheatsheet/scripts/`，随 skill 分发；
+   输出到 `skills/gamedev-cheatsheet/references/raw-doc/`，**git-ignored**）；用 `pnpm fetch-gamedev --check` 判断是否过期。
 2. **不要**把快照内容贴进仓库：按约定 15，只更新自己的蒸馏笔记 `references/concepts/NN-*.md`
    与 `references/INDEX.md` 的触发词/数字；每个概念保持"源页 URL"。
 3. 新增概念时沿用 `NN-slug.md` 命名，并在 `INDEX.md` 的对应分类里加一行。

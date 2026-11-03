@@ -30,7 +30,9 @@
     "skills/gamedev-cheatsheet/references/INDEX.md",
     "skills/gamedev-cheatsheet/references/README.md",
     "skills/gamedev-cheatsheet/references/concepts",
+    "skills/gamedev-cheatsheet/references/engines",
     "skills/gamedev-cheatsheet/references/checklists",
+    "skills/gamedev-cheatsheet/scripts",
     "AGENTS.md",
     "README.zh-CN.md",
     "CHANGELOG.md",
@@ -62,6 +64,6 @@
     "release": "node ./scripts/publish.mjs",
     "gh-release": "node ./scripts/github-release.mjs",
     "tag-current": "node ./scripts/tag-current.mjs",
-    "fetch-gamedev": "node ./scripts/fetch-gamedev.mjs"
+    "fetch-gamedev": "node ./skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs"
   }
 }

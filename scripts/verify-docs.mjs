@@ -191,6 +191,16 @@ for (const name of skillNames) {
 
 // ------------------------------------------ 4b. upstream snapshot stays private
 
+// Engine recipes are illustrative only: this repository has no Unity or Godot
+// environment, so every recipe file must keep saying so (AGENTS.md convention 16).
+for (const relPath of markdownFiles.filter(
+  (p) => p.startsWith('skills/gamedev-cheatsheet/references/engines/') && p.endsWith('.md'),
+)) {
+  if (!loadMarkdown(relPath).raw.includes('编译验证')) {
+    fail('engines', `${relPath} must keep the "not compiled" disclaimer (编译验证)`);
+  }
+}
+
 // gamedev-cheatsheet.com has no reuse license (AGENTS.md convention 15). The fetched
 // snapshot may exist locally, but it must never enter git or the npm tarball; `files`
 // in package.json is a whitelist and would otherwise pull `skills/**` in wholesale.
