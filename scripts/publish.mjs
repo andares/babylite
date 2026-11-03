@@ -27,7 +27,8 @@
  * Flow:
  *   validate args → warn on dirty git tree (non-blocking)
  *   → gate: `scripts/verify-docs.mjs` + tarball sanity check
- *   → bump package.json AND SKILL.md metadata.version (they must stay equal)
+ *   → 递增 package.json 与每个 skills/<name>/SKILL.md 的 metadata.version
+ *     （三者必须保持一致）
  *     + prepend the release section to CHANGELOG.md (commit subjects since the
  *     previous tag — the same range GitHub summarises for the Release)
  *   → git commit `chore: release vX.Y.Z` + tag `vX.Y.Z`
@@ -43,8 +44,8 @@
  *
  * Why both a registry release and a git push: the registry keeps the versioned
  * artifact, while skills.sh indexes the **public GitHub repository** and needs
- * the bumped `SKILL.md` on the default branch to serve
- * `npx skills add andares/babylite`.
+ * the bumped `skills/<name>/SKILL.md` on the default branch to serve
+ * `npx skills add andares/babylite --skill <name>`.
  *
  * Notes:
  *  - Git commit + tag are part of the release. `pnpm publish` is the only step
@@ -53,19 +54,30 @@
  *  - `--no-git-checks` is passed because unrelated uncommitted work in the tree
  *    is warned about, not treated as fatal; the version-bump commit is staged
  *    explicitly.
- *  - The published tarball ships `SKILL.md`, `AGENTS.md`, `references/`, and
+ *  - The published tarball ships every `skills/<name>/` bundle, `AGENTS.md`, and
  *    `bin/` (package.json "files"); `scripts/` is never published.
  *  - GitHub Release 需要 fine-grained token（Contents: write），存于
  *    GITHUB_TOKEN 环境变量；创建失败不影响已发布的 npm 包。
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PKG_PATH = join(ROOT, 'package.json');
-const SKILL_PATH = join(ROOT, 'SKILL.md');
+const SKILLS_DIR = join(ROOT, 'skills');
+
+/** Every `skills/<name>/SKILL.md` in the collection — each repeats the package version. */
+function skillEntryPoints() {
+  if (!existsSync(SKILLS_DIR)) return [];
+  return readdirSync(SKILLS_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(SKILLS_DIR, entry.name, 'SKILL.md')))
+    .map((entry) => `skills/${entry.name}/SKILL.md`)
+    .sort();
+}
+
+const SKILL_PATHS = skillEntryPoints();
 const BUMPS = ['major', 'minor', 'patch'];
 
 const C = {
@@ -165,7 +177,7 @@ if (dryRun) {
       (skipPush ? `（--no-push：跳过）` : ''),
   );
   console.log(`  2. node scripts/verify-docs.mjs + pnpm pack --dry-run`);
-  console.log(`  3. bump package.json + SKILL.md metadata.version + CHANGELOG.md → ${next}`);
+  console.log(`  3. bump package.json + ${SKILL_PATHS.length} × SKILL.md metadata.version + CHANGELOG.md → ${next}`);
   console.log(
     `  4. git commit -m "chore: release v${next}" + tag-current` +
       (tagExists(`v${next}`) ? `（tag v${next} 已存在，跳过打 tag）` : `（git tag v${next}）`),
@@ -271,7 +283,7 @@ if (pack.status !== 0 || packList === undefined) {
   // that "files" covers the bundle, so this is a warning rather than a gate.
   console.warn(`${C.yellow}pnpm pack --dry-run 无法执行，跳过 tarball 检查${C.reset}`);
 } else {
-  for (const required of ['SKILL.md', 'references/INDEX.md', 'bin/babylite.mjs']) {
+  for (const required of [...SKILL_PATHS, 'bin/babylite.mjs']) {
     if (!packList.includes(required)) {
       console.error(`${C.red}Tarball would not ship ${required} (check package.json "files")${C.reset}`);
       process.exit(1);
@@ -280,19 +292,22 @@ if (pack.status !== 0 || packList === undefined) {
   console.log(`${C.dim}   tarball: ${packList.length} files${C.reset}`);
 }
 
-// 2. Bump package.json and SKILL.md metadata.version (kept equal by contract),
-//    and prepend the CHANGELOG section for this release.
+// 2. Bump package.json and every SKILL.md metadata.version (kept equal by
+//    contract), and prepend the CHANGELOG section for this release.
 step(`bump version → ${next}`);
 pkg.version = next;
 writeFileSync(PKG_PATH, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
 
-const skill = readFileSync(SKILL_PATH, 'utf8');
 const versionLine = /^(\s*version:[ \t]*)"[^"]*"/m;
-if (!versionLine.test(skill)) {
-  console.error(`${C.red}SKILL.md has no quoted metadata.version line to bump.${C.reset}`);
-  process.exit(1);
+for (const skillRel of SKILL_PATHS) {
+  const skillPath = join(ROOT, skillRel);
+  const skill = readFileSync(skillPath, 'utf8');
+  if (!versionLine.test(skill)) {
+    console.error(`${C.red}${skillRel} has no quoted metadata.version line to bump.${C.reset}`);
+    process.exit(1);
+  }
+  writeFileSync(skillPath, skill.replace(versionLine, `$1"${next}"`), 'utf8');
 }
-writeFileSync(SKILL_PATH, skill.replace(versionLine, `$1"${next}"`), 'utf8');
 
 // The changelog section covers the same commit range GitHub summarises for the
 // Release: everything since the previous tag. It is written before the release
@@ -336,7 +351,7 @@ if (changelog.includes(`## [${next}]`)) {
 
 // 3. Commit, then tag the release commit via tag-current.mjs.
 step(`git commit + tag v${next}`);
-run(git, ['add', 'package.json', 'SKILL.md', 'CHANGELOG.md']);
+run(git, ['add', 'package.json', ...SKILL_PATHS, 'CHANGELOG.md']);
 run(git, ['commit', '-m', `chore: release v${next}`]);
 run(process.execPath, [join(ROOT, 'scripts', 'tag-current.mjs')]);
 

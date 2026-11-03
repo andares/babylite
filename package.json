@@ -1,7 +1,7 @@
 {
   "name": "@andares/babylite",
   "version": "1.1.2",
-  "description": "Agent skill: offline API reference for @babylonjs/lite (Babylon.js Lite) — bundles the official docs snapshot plus an effect-indexed distilled quick reference so agents can look up Babylon Lite APIs without web searching.",
+  "description": "Agent skills for game development: an offline API reference for @babylonjs/lite (Babylon.js Lite, the WebGPU factory-function renderer) plus a distilled game-dev concept cheatsheet (game feel, systems, rendering, performance) that points at the interactive examples upstream.",
   "type": "module",
   "license": "MIT",
   "author": "Andares Cui",
@@ -21,11 +21,19 @@
     "babylite": "./bin/babylite.mjs"
   },
   "files": [
-    "SKILL.md",
+    "skills/babylite/SKILL.md",
+    "skills/babylite/references/INDEX.md",
+    "skills/babylite/references/README.md",
+    "skills/babylite/references/topics",
+    "skills/babylite/references/raw-doc",
+    "skills/gamedev-cheatsheet/SKILL.md",
+    "skills/gamedev-cheatsheet/references/INDEX.md",
+    "skills/gamedev-cheatsheet/references/README.md",
+    "skills/gamedev-cheatsheet/references/concepts",
+    "skills/gamedev-cheatsheet/references/checklists",
     "AGENTS.md",
     "README.zh-CN.md",
     "CHANGELOG.md",
-    "references",
     "bin"
   ],
   "keywords": [
@@ -38,6 +46,10 @@
     "webgpu",
     "3d",
     "rendering",
+    "gamedev",
+    "game-development",
+    "game-feel",
+    "cheatsheet",
     "api-reference",
     "offline-docs"
   ],
@@ -49,6 +61,7 @@
     "prepublishOnly": "node ./scripts/verify-docs.mjs",
     "release": "node ./scripts/publish.mjs",
     "gh-release": "node ./scripts/github-release.mjs",
-    "tag-current": "node ./scripts/tag-current.mjs"
+    "tag-current": "node ./scripts/tag-current.mjs",
+    "fetch-gamedev": "node ./scripts/fetch-gamedev.mjs"
   }
 }

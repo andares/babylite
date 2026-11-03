@@ -1,24 +1,30 @@
 #!/usr/bin/env node
 /**
- * Verifies the integrity of this documentation-only skill bundle.
+ * Verifies the integrity of this skill collection.
  *
- * The skill's whole value is that an agent can follow a path written in one
- * document and land on the document that answers the question. Every check
- * below protects one of those promises:
+ * This repository ships several agent skills side by side under `skills/<name>/`.
+ * The whole value of each skill is that an agent can follow a path written in one
+ * document and land on the document that answers the question. Every check below
+ * protects one of those promises:
  *
- *  1. SKILL.md frontmatter parses and keeps its required shape (`name` kebab-case).
- *  2. Every doc page the navigation index claims exists, and the counts agree.
- *  3. Every `references/...` path written in inline code resolves.
- *  4. Every relative Markdown link resolves inside the repository.
- *  5. The retired `babylite/...` prefix never comes back.
- *  6. The snapshot date stays consistent between SKILL.md and references/README.md.
- *  7. The published package stays consistent with the bundle: name, the version
- *     shared with `SKILL.md` metadata, `files` coverage, executable bins, and
- *     the pnpm-only toolchain (packageManager field + lockfile).
- *  8. The README ships in both languages (README.md English, README.zh-CN.md
- *     Chinese) and the two halves link to each other.
- *  9. CHANGELOG.md exists and its newest version is the package version, so a
- *     release cannot ship without its entry.
+ *  1. The collection is laid out the way the `skills` CLI discovers it: NO root
+ *     SKILL.md (a root skill shadows every nested one — verified against
+ *     skills@1.7.6, which then reports "Found 1 skill").
+ *  2. Each `skills/<name>/SKILL.md` frontmatter parses, keeps its required shape,
+ *     and its `name` is kebab-case and equal to the directory name.
+ *  3. Every doc page a `_nav-index.md` claims exists, and the counts agree
+ *     (only for skills that ship a raw snapshot).
+ *  4. Every `references/...` path written in inline code resolves against the
+ *     skill that owns the file; root-level docs must use the full
+ *     `skills/<name>/references/...` path instead.
+ *  5. Every relative Markdown link resolves inside the repository.
+ *  6. The retired `babylite/...` prefix never comes back.
+ *  7. Each skill's snapshot date stays consistent with its own references/README.md.
+ *  8. The published package stays consistent with the collection: name, the
+ *     version shared with every SKILL.md `metadata.version`, `files` coverage,
+ *     executable bins, and the pnpm-only toolchain.
+ *  9. The README ships in both languages and the two halves link to each other.
+ * 10. CHANGELOG.md exists and its newest version is the package version.
  *
  * Usage: node scripts/verify-docs.mjs
  */
@@ -28,6 +34,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SKILLS_DIR = join(ROOT, 'skills');
 const failures = [];
 
 /** Records a failure under a named check. */
@@ -65,65 +72,168 @@ function loadMarkdown(relPath) {
   return { raw, prose: stripFences(raw) };
 }
 
-// ---------------------------------------------------------------- 1. frontmatter
-
-const skill = loadMarkdown('SKILL.md');
-const frontmatter = /^---\n([\s\S]*?)\n---/.exec(skill.raw);
-if (frontmatter === null) {
-  fail('frontmatter', 'SKILL.md does not start with a YAML frontmatter block');
-} else {
-  const block = frontmatter[1];
-  const name = /^name:[ \t]*(.+?)[ \t]*$/m.exec(block)?.[1];
-  const description = /^description:[ \t]*(.+?)[ \t]*$/m.exec(block)?.[1];
-  if (name === undefined) fail('frontmatter', 'missing required `name`');
-  else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) {
-    fail('frontmatter', `\`name: ${name}\` is not kebab-case`);
-  } else if (name !== 'babylite') {
-    fail('frontmatter', `\`name: ${name}\` no longer matches the repository/skill name`);
-  }
-  if (description === undefined) {
-    fail('frontmatter', 'missing required `description`');
-  } else if (description.length > 1024) {
-    fail('frontmatter', `description is ${description.length} chars; keep trigger text under 1024`);
-  }
-  for (const field of ['whenToUse', 'metadata']) {
-    if (!new RegExp(`^${field}:`, 'm').test(block)) {
-      fail('frontmatter', `missing expected \`${field}\``);
-    }
-  }
+const pkgPath = join(ROOT, 'package.json');
+let pkg;
+try {
+  pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+} catch {
+  fail('package', 'package.json is missing or not valid JSON');
 }
 
-// ------------------------------------------------------------- 2. raw-doc inventory
+// ------------------------------------------------------------ 1. layout / skills
 
-const rawDir = join(ROOT, 'references/raw-doc');
-if (!existsSync(rawDir)) {
-  fail('raw-doc', 'references/raw-doc is missing');
-} else {
-  const pages = walk(rawDir)
-    .filter((p) => p.endsWith('.md') && !p.endsWith('/_nav-index.md'))
-    .map((p) => p.slice('references/raw-doc/'.length));
-  const navPath = 'references/raw-doc/_nav-index.md';
-  if (!existsSync(join(ROOT, navPath))) {
-    fail('raw-doc', `${navPath} is missing`);
+if (existsSync(join(ROOT, 'SKILL.md'))) {
+  fail(
+    'layout',
+    'a root SKILL.md shadows every skill under skills/ — the skills CLI then finds only that one',
+  );
+}
+
+const skillNames = existsSync(SKILLS_DIR)
+  ? readdirSync(SKILLS_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(SKILLS_DIR, entry.name, 'SKILL.md')))
+      .map((entry) => entry.name)
+      .sort()
+  : [];
+
+if (skillNames.length === 0) {
+  fail('layout', 'skills/ contains no <name>/SKILL.md');
+}
+
+/** Maps a markdown file to the skill that owns it, if any. */
+function ownerSkill(relPath) {
+  const match = /^skills\/([^/]+)\//.exec(relPath);
+  return match === null ? undefined : match[1];
+}
+
+// ------------------------------------------------- 2/3/7. per-skill frontmatter, inventory
+
+for (const name of skillNames) {
+  const skillRel = `skills/${name}/SKILL.md`;
+  const skill = loadMarkdown(skillRel);
+  const frontmatter = /^---\n([\s\S]*?)\n---/.exec(skill.raw);
+  if (frontmatter === null) {
+    fail('frontmatter', `${skillRel} does not start with a YAML frontmatter block`);
   } else {
-    // Rows look like: `| Welcome | [00-welcome.md](00-welcome.md) | <https://…> |`
-    const navRows = [...loadMarkdown(navPath).prose.matchAll(/^\|[^|\n]*\|\s*\[[^\]]+\]\(([^)]+)\)/gm)].length;
-    if (navRows !== pages.length) {
-      fail('raw-doc', `_nav-index.md maps ${navRows} pages but ${pages.length} snapshots exist`);
+    const block = frontmatter[1];
+    const declared = /^name:[ \t]*(.+?)[ \t]*$/m.exec(block)?.[1];
+    const description = /^description:[ \t]*(.+?)[ \t]*$/m.exec(block)?.[1];
+    if (declared === undefined) fail('frontmatter', `${skillRel} is missing required \`name\``);
+    else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(declared)) {
+      fail('frontmatter', `${skillRel} \`name: ${declared}\` is not kebab-case`);
+    } else if (declared !== name) {
+      fail('frontmatter', `${skillRel} \`name: ${declared}\` must equal its directory name \`${name}\``);
+    }
+    if (description === undefined) {
+      fail('frontmatter', `${skillRel} is missing required \`description\``);
+    } else if (description.length > 1024) {
+      fail(
+        'frontmatter',
+        `${skillRel} description is ${description.length} chars; keep trigger text under 1024`,
+      );
+    }
+    for (const field of ['whenToUse', 'metadata']) {
+      if (!new RegExp(`^${field}:`, 'm').test(block)) {
+        fail('frontmatter', `${skillRel} is missing expected \`${field}\``);
+      }
+    }
+    // The version lives in package.json; every skill repeats it so an installed
+    // skill can report which collection release it came from.
+    const version = /^\s*version:[ \t]*"?([^"\s]+)"?[ \t]*$/m.exec(block)?.[1];
+    if (pkg !== undefined && version !== pkg.version) {
+      fail(
+        'package',
+        `${skillRel} metadata.version (${version ?? 'missing'}) != package.json version (${pkg.version})`,
+      );
+    }
+    // The snapshot date, when a skill has one, must also appear in its own
+    // references/README.md — that is where a reader checks freshness.
+    const snapshot = /^\s*docs-snapshot:[ \t]*"?([0-9]{4}-[0-9]{2}-[0-9]{2})"?[ \t]*$/m.exec(block)?.[1];
+    if (snapshot !== undefined) {
+      const provenance = `skills/${name}/references/README.md`;
+      if (!existsSync(join(ROOT, provenance))) {
+        fail('snapshot-date', `${skillRel} declares docs-snapshot but ${provenance} is missing`);
+      } else if (!loadMarkdown(provenance).raw.includes(snapshot)) {
+        fail('snapshot-date', `${provenance} does not mention the snapshot date ${snapshot}`);
+      }
+    }
+  }
+
+  // A skill without a first-hop index is a pile of files, not a lookup protocol.
+  const indexRel = `skills/${name}/references/INDEX.md`;
+  if (!existsSync(join(ROOT, indexRel))) {
+    fail('layout', `${indexRel} is missing (each skill needs a first-hop index)`);
+  } else if (!skill.raw.includes(`references/INDEX.md`)) {
+    fail('layout', `${skillRel} never points at references/INDEX.md`);
+  }
+
+  // Raw-doc inventory is optional: some skills keep only distilled notes and
+  // fetch the upstream text locally on demand (see scripts/fetch-*.mjs).
+  const rawDir = join(SKILLS_DIR, name, 'references/raw-doc');
+  if (existsSync(rawDir)) {
+    const prefix = `skills/${name}/references/raw-doc/`;
+    const pages = walk(rawDir)
+      .filter((p) => p.endsWith('.md') && !p.endsWith('/_nav-index.md'))
+      .map((p) => p.slice(prefix.length));
+    const navRel = `${prefix}_nav-index.md`;
+    if (!existsSync(join(ROOT, navRel))) {
+      fail('raw-doc', `${navRel} is missing`);
+    } else {
+      // Rows look like: `| Welcome | [00-welcome.md](00-welcome.md) | <https://…> |`
+      const navRows = [...loadMarkdown(navRel).prose.matchAll(/^\|[^|\n]*\|\s*\[[^\]]+\]\(([^)]+)\)/gm)]
+        .length;
+      if (navRows !== pages.length) {
+        fail('raw-doc', `${navRel} maps ${navRows} pages but ${pages.length} snapshots exist`);
+      }
     }
   }
 }
 
-// ------------------------------------------- 3. inline `references/...` path mentions
+// ------------------------------------------ 4b. upstream snapshot stays private
+
+// gamedev-cheatsheet.com has no reuse license (AGENTS.md convention 15). The fetched
+// snapshot may exist locally, but it must never enter git or the npm tarball; `files`
+// in package.json is a whitelist and would otherwise pull `skills/**` in wholesale.
+const FETCHED_SNAPSHOT = 'skills/gamedev-cheatsheet/references/raw-doc/';
+if (existsSync(join(ROOT, FETCHED_SNAPSHOT))) {
+  const gitignored =
+    existsSync(join(ROOT, '.gitignore')) &&
+    readFileSync(join(ROOT, '.gitignore'), 'utf8').includes(FETCHED_SNAPSHOT);
+  if (!gitignored) fail('copyright', `.gitignore must ignore ${FETCHED_SNAPSHOT}`);
+  // `files` in package.json is a whitelist, and npm lets it override every ignore
+  // file (verified: .npmignore does not exclude a whitelisted directory), so the only
+  // thing that actually keeps the snapshot out of the tarball is not listing it.
+  const shipped = (pkg?.files ?? []).some((entry) => {
+    const dir = entry.replace(/\/$/, '');
+    return FETCHED_SNAPSHOT === dir || FETCHED_SNAPSHOT.startsWith(`${dir}/`);
+  });
+  if (shipped) {
+    fail('copyright', `package.json "files" would publish ${FETCHED_SNAPSHOT}; list subdirectories instead`);
+  }
+}
+
+// ------------------------------------------- 4. inline `references/...` path mentions
 
 const BACKTICKED = /`([^`\n]+)`/g;
 for (const relPath of markdownFiles) {
   const { prose } = loadMarkdown(relPath);
+  const owner = ownerSkill(relPath);
   for (const match of prose.matchAll(BACKTICKED)) {
     const token = match[1].trim();
     if (!token.startsWith('references/')) continue;
     if (/[*<>]/.test(token)) continue; // glob or placeholder, not a concrete path
-    const target = resolve(ROOT, token.replace(/\/$/, ''));
+    if (owner === undefined) {
+      // 根目录文档描述的是整个合集，像 `references/INDEX.md` 这种“每个 skill 都有”的写法是合法的。
+      // 只要它能在某个 skill 下解析，就放行；一个都不匹配才是真坏链接。
+      const provided = skillNames.some((name) =>
+        existsSync(resolve(SKILLS_DIR, name, token.replace(/\/$/, ''))),
+      );
+      if (!provided) {
+        fail('path-mention', `${relPath} references \`${token}\` but no skills/<name>/ provides it`);
+      }
+      continue;
+    }
+    const target = resolve(ROOT, `skills/${owner}`, token.replace(/\/$/, ''));
     if (!existsSync(target)) {
       fail('path-mention', `${relPath} references missing \`${token}\``);
     } else if (token.endsWith('/') && !statSync(target).isDirectory()) {
@@ -132,7 +242,7 @@ for (const relPath of markdownFiles) {
   }
 }
 
-// ------------------------------------------------------- 4. relative Markdown links
+// ------------------------------------------------------- 5. relative Markdown links
 
 const LINK = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 for (const relPath of markdownFiles) {
@@ -151,7 +261,7 @@ for (const relPath of markdownFiles) {
   }
 }
 
-// ------------------------------------------------------- 5. retired path prefix
+// ------------------------------------------------------- 6. retired path prefix
 
 for (const relPath of markdownFiles) {
   const { raw } = loadMarkdown(relPath);
@@ -162,84 +272,72 @@ for (const relPath of markdownFiles) {
   }
 }
 
-// --------------------------------------------------- 6. snapshot date consistency
+// ---------------------------------------- 8. published package / collection sync
 
-const snapshot = /^\s*docs-snapshot:[ \t]*"?([0-9]{4}-[0-9]{2}-[0-9]{2})"?[ \t]*$/m.exec(skill.raw)?.[1];
-if (snapshot === undefined) {
-  fail('snapshot-date', 'SKILL.md metadata.docs-snapshot is missing or not YYYY-MM-DD');
-} else if (!loadMarkdown('references/README.md').raw.includes(snapshot)) {
-  fail('snapshot-date', `references/README.md does not mention the snapshot date ${snapshot}`);
-}
-
-// ---------------------------------------- 7. published package / skill consistency
-
-// The published tarball is a second view of the same bundle, so a mismatch here
-// means an installed `@andares/babylite` ships something different from what the
-// repo verifies. `metadata.version` in SKILL.md is kept equal to package.json by
-// the release script; enforcing it here catches a hand-edited bump.
-const pkgPath = join(ROOT, 'package.json');
-if (!existsSync(pkgPath)) {
-  fail('package', 'package.json is missing');
-} else {
-  let pkg;
-  try {
-    pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-  } catch (error) {
-    fail('package', `package.json is not valid JSON: ${error.message}`);
+if (pkg !== undefined) {
+  if (pkg.name !== '@andares/babylite') {
+    fail('package', `package name is ${JSON.stringify(pkg.name)}, expected "@andares/babylite"`);
   }
-  if (pkg !== undefined) {
-    if (pkg.name !== '@andares/babylite') {
-      fail('package', `package name is ${JSON.stringify(pkg.name)}, expected "@andares/babylite"`);
+  if (!/^\d+\.\d+\.\d+$/.test(pkg.version ?? '')) {
+    fail('package', `package version is not X.Y.Z: ${JSON.stringify(pkg.version)}`);
+  }
+  if (pkg.license !== 'MIT' || !existsSync(join(ROOT, 'LICENSE'))) {
+    fail('package', 'license must be MIT and LICENSE must exist');
+  }
+  for (const field of ['description', 'repository']) {
+    if (pkg[field] === undefined) fail('package', `package.json is missing \`${field}\``);
+  }
+  // Every shipped path must exist, and the whole collection must be shipped.
+  for (const entry of pkg.files ?? []) {
+    if (!existsSync(join(ROOT, entry))) {
+      fail('package', `package.json "files" lists missing path: ${entry}`);
     }
-    if (!/^\d+\.\d+\.\d+$/.test(pkg.version ?? '')) {
-      fail('package', `package version is not X.Y.Z: ${JSON.stringify(pkg.version)}`);
+  }
+  // Every published skill file must be reachable from `files`. This is what keeps a new
+  // `references/` subdirectory from silently not shipping — and what keeps the fetched
+  // snapshot out, since no entry covers it.
+  const covers = (relPath) =>
+    (pkg.files ?? []).some((entry) => {
+      const dir = entry.replace(/\/$/, '');
+      return relPath === dir || relPath.startsWith(`${dir}/`);
+    });
+  for (const name of skillNames) {
+    const shipped = allFiles.filter(
+      (p) => p.startsWith(`skills/${name}/`) && !p.startsWith(FETCHED_SNAPSHOT),
+    );
+    const missing = shipped.filter((p) => !covers(p));
+    if (missing.length > 0) {
+      fail('package', `package.json "files" does not ship ${missing.slice(0, 3).join(', ')}`);
     }
-    const skillVersion = /^\s*version:[ \t]*"?([^"\s]+)"?[ \t]*$/m.exec(skill.raw)?.[1];
-    if (skillVersion !== pkg.version) {
-      fail(
-        'package',
-        `SKILL.md metadata.version (${skillVersion ?? 'missing'}) != package.json version (${pkg.version})`,
-      );
-    }
-    if (pkg.license !== 'MIT' || !existsSync(join(ROOT, 'LICENSE'))) {
-      fail('package', 'license must be MIT and LICENSE must exist');
-    }
-    for (const field of ['description', 'repository']) {
-      if (pkg[field] === undefined) fail('package', `package.json is missing \`${field}\``);
-    }
-    // Every shipped path must exist, and the bundle must actually be shipped.
-    for (const entry of pkg.files ?? []) {
-      if (!existsSync(join(ROOT, entry))) {
-        fail('package', `package.json "files" lists missing path: ${entry}`);
+  }
+  for (const name of skillNames) {
+    for (const required of [`SKILL.md`, `references/INDEX.md`]) {
+      if (!existsSync(join(SKILLS_DIR, name, required))) {
+        fail('package', `skills/${name}/${required} is missing`);
       }
     }
-    for (const required of ['SKILL.md', 'references']) {
-      if (!(pkg.files ?? []).includes(required)) {
-        fail('package', `package.json "files" must include ${required}`);
-      }
+  }
+  for (const [name, target] of Object.entries(pkg.bin ?? {})) {
+    const binPath = join(ROOT, target);
+    if (!existsSync(binPath)) fail('package', `bin "${name}" points at missing ${target}`);
+    else if ((statSync(binPath).mode & 0o111) === 0) {
+      fail('package', `bin "${name}" (${target}) is not executable`);
     }
-    for (const [name, target] of Object.entries(pkg.bin ?? {})) {
-      const binPath = join(ROOT, target);
-      if (!existsSync(binPath)) fail('package', `bin "${name}" points at missing ${target}`);
-      else if ((statSync(binPath).mode & 0o111) === 0) {
-        fail('package', `bin "${name}" (${target}) is not executable`);
-      }
-    }
-    // pnpm-only toolchain: the pinned manager and its lockfile must both be
-    // present, so a stray npm install cannot reintroduce a second lockfile.
-    if (!/^pnpm@\d+\.\d+\.\d+$/.test(pkg.packageManager ?? '')) {
-      fail('package', `packageManager must pin pnpm, got ${JSON.stringify(pkg.packageManager)}`);
-    }
-    if (!existsSync(join(ROOT, 'pnpm-lock.yaml'))) {
-      fail('package', 'pnpm-lock.yaml is missing (run `pnpm install`)');
-    }
-    if (existsSync(join(ROOT, 'package-lock.json')) || existsSync(join(ROOT, 'yarn.lock'))) {
-      fail('package', 'a foreign lockfile (package-lock.json / yarn.lock) is present');
-    }
+  }
+  // pnpm-only toolchain: the pinned manager and its lockfile must both be
+  // present, so a stray npm install cannot reintroduce a second lockfile.
+  if (!/^pnpm@\d+\.\d+\.\d+$/.test(pkg.packageManager ?? '')) {
+    fail('package', `packageManager must pin pnpm, got ${JSON.stringify(pkg.packageManager)}`);
+  }
+  if (!existsSync(join(ROOT, 'pnpm-lock.yaml'))) {
+    fail('package', 'pnpm-lock.yaml is missing (run `pnpm install`)');
+  }
+  if (existsSync(join(ROOT, 'package-lock.json')) || existsSync(join(ROOT, 'yarn.lock'))) {
+    fail('package', 'a foreign lockfile (package-lock.json / yarn.lock) is present');
   }
 }
 
-// ------------------------------------------------- 8. bilingual README pair
+// ------------------------------------------------- 9. bilingual README pair
 
 // The README is the front door for people, and it ships in two languages. A
 // missing half, or a half that no longer links to the other, is how the pair
@@ -261,18 +359,13 @@ for (const { file, other } of README_PAIR) {
   }
 }
 
-// ------------------------------------------------- 9. changelog top entry
+// ------------------------------------------------- 10. changelog top entry
 
 // `pnpm release` prepends a CHANGELOG section for every version, so the top
 // entry must be the version being published — otherwise the release commit is
 // missing its history entry (and `prepublishOnly` runs this check, so the
 // publish would stop).
-let pkgVersion;
-try {
-  pkgVersion = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
-} catch {
-  // check 7 already reports an unreadable package.json
-}
+const pkgVersion = pkg?.version;
 if (!existsSync(join(ROOT, 'CHANGELOG.md'))) {
   fail('changelog', 'CHANGELOG.md is missing (every release prepends a section)');
 } else {
@@ -292,5 +385,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `verify-docs: OK — ${markdownFiles.length} markdown files, all references resolve, package consistent.`,
+  `verify-docs: OK — ${skillNames.length} skills (${skillNames.join(', ')}), ` +
+    `${markdownFiles.length} markdown files, all references resolve, package consistent.`,
 );

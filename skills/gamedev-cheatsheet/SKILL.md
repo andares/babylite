@@ -1,0 +1,77 @@
+---
+name: gamedev-cheatsheet
+description: "Use when designing, implementing, debugging, tuning, or reviewing game mechanics and performance in any engine (Unity, Godot, Unreal, three.js, Babylon, custom). Bundles an offline per-concept cheatsheet of 34 game-dev techniques with concrete default numbers and the traps that bite: delta time, coyote time, input buffering, hit stop, invincibility frames, screen shake, easing, squash & stretch, camera deadzone, acceleration/friction, raycasts, normals, LOD, frustum culling, z-fighting, quaternions, billboards, fragment shaders, state machines, hitbox/hurtbox, A* pathfinding, steering, object pooling, particles, fixed timestep, tunneling, seeded noise, frame budget, draw calls, overdraw, spatial partitioning, time slicing, texture atlases, chunk streaming. Also use for 'how many ms / seconds should this be' tuning questions, or when a player says a game feels floaty, mushy, jittery, or drops frames — prefer this over web searching."
+whenToUse: "Any task that asks how a game mechanic is implemented or tuned, why movement/combat/camera feel wrong, or where a frame goes — engine-neutral, numbers-first, offline."
+metadata:
+  version: "1.1.2"
+  docs-snapshot: "2026-11-03"
+  upstream: "https://gamedev-cheatsheet.com/"
+---
+
+# 游戏开发概念速查（引擎无关 · 数值优先）
+
+本 skill 把 34 个游戏开发核心概念整理成**一概念一文件**的离线速查：每个概念给出**可用的默认数值区间**、
+**实现骨架（伪代码 / JS）**、**会踩的坑**，以及上游的可视化示例链接。
+它面向"这个机制该怎么写 / 这个参数该给多少 / 为什么手感不对 / 帧时间花在哪"这类问题，**先查本地，不要先联网**。
+
+> **性质**：这是**自撰的蒸馏笔记**，不是对上游站点的转载。原文（含交互式动画与逐字 prompt）在
+> <https://gamedev-cheatsheet.com/>，版权归作者 Nicolas Zullo，本仓库不复制它的文字。
+> 需要逐字原文时，用 `scripts/fetch-gamedev.mjs` 在本地抓一份个人副本（见[第 4 跳](#检索协议)）。
+
+## 路径约定
+
+- 本 skill 的 base directory 是含本 `SKILL.md` 的目录（安装后即 `<skills-root>/gamedev-cheatsheet/`）。
+- 本文中一切路径**相对 base directory**，如 `references/INDEX.md` 实际是 `<base>/references/INDEX.md`。
+- Markdown 链接按常规相对其所在文件解析。
+
+## 铁律
+
+1. **所有运动、计时、曲线都乘/除 `dt`（秒）**。数值一律给"每秒"或"秒"，不写"每帧"；帧率一变就漂的写法等于没写。
+2. **物理与网络走固定步长**（1/60 s 起步），渲染走可变帧长并做插值；两者不要混成一个 `dt`。
+3. **给出的数字是起点，不是定律**。同一手感在不同相机、缩放、单位下不一样，落地要按项目实测调。
+4. **引擎无关**：这里只有技术与数值。具体 API 走各引擎文档；本仓库另一个 skill（`babylite`）覆盖 `@babylonjs/lite` 的渲染 API。
+5. **视觉表现与碰撞/判定分离**：挤压拉伸、屏幕抖动、闪白闪红都只改视觉，不改碰撞体与判定框。
+
+## 检索协议
+
+| 跳 | 查什么 | 何时停 |
+| --- | --- | --- |
+| 1 | `references/INDEX.md` — 症状/触发词（中/英）→ 概念文件 + 关键数字 | 已知该看哪个概念即停 |
+| 2 | `references/concepts/NN-*.md` — 数值区间 + 实现骨架 + 坑 + 自检 | 拿到可照抄的骨架与参数即停 |
+| 3 | `references/checklists/*.md` — 跨概念清单（帧预算、手感调参、性能排查） | 需要系统性排查/验收时 |
+| 4 | 本地原文快照（可选）：`node scripts/fetch-gamedev.mjs` 生成的 `references/raw-doc/` | 需要上游逐字措辞/可视化示例说明时 |
+| 5 | 上游在线站点 <https://gamedev-cheatsheet.com/> | 本地缺失、或要确认概念是否已更新（快照日期见 frontmatter） |
+
+按需逐跳，不要一次读一堆文件。**第 4 跳默认不存在**：`raw-doc/` 是抓取产物（git-ignored、也不随 npm 包分发），
+冠以"个人副本"，只在你自己抓过之后可读。
+
+本地检索示例（`<base>` 换成 skill base directory 的绝对路径）：
+
+```bash
+grep -n "coyote" <base>/references/INDEX.md          # 按症状/触发词反查概念
+grep -rn "0\\.12\\|0\\.15" <base>/references/concepts # 反查某个数值出现在哪些概念
+grep -rln "frame budget\\|16.67" <base>/references/checklists
+```
+
+## 高频陷阱（每条都在对应概念文件里展开）
+
+| 症状 | 正确做法 | 概念 |
+| --- | --- | --- |
+| 帧率一高/一低，跳得高度不一样 | 所有位移与计时乘 `dt`；跳速、重力、冷却都用"每秒"单位 | 09 delta-time |
+| 玩家说"按了跳没反应" | 加输入缓冲（约 0.1 s），在变为可执行的**第一帧**消费并清零 | 15 input-buffering |
+| 玩家说"明明踩到边缘却跳不起来" | 加土狼时间（0.10–0.15 s），起跳后立刻清零，防止二段跳 | 10 coyote-time |
+| 打到人有种"轻飘飘"的钝感 | 命中冻结 50–100 ms（按伤害缩放），用**不受时间缩放影响**的时钟计时 | 17 hit-stop |
+| 一次攻击打掉多段血 / 被一颗子弹连扣 9 帧 | 每次挥击记录已命中目标集合；无敌帧 0.5–1 s 由伤害系统强制执行，不能只靠闪烁 | 18 / 21 |
+| 相机抖动像坏了 / 累积漂移 | 用 trauma（0–1，衰减 ~1/s），幅度取 `trauma²`，叠加在**稳定位姿**上，用平滑噪声而非每帧随机 | 12 screen-shake |
+| 物体穿过薄墙 / 高速子弹打不中 | 扫掠检测（ray/shapecast）或子步进，单步位移 < 物体尺寸一半；开 CCD | 26 tunneling |
+| 贴花闪烁、地面近处就打架 | 近裁面别贴到 0.01，贴花沿法线抬 ~1 cm 或 polygon offset(-1,-4) | 08 z-fighting |
+| 模型转起来走远路 / 抖动 | 朝向统一用四元数 + slerp，`dot<0` 时取反走短弧 | 07 quaternions |
+| 帧时间超标但看不出哪里慢 | 先按系统分桶测（输入/逻辑/物理/渲染），看 p95 而不是平均 FPS；CPU 提交时间 ≠ GPU 时间 | 28 frame-budget |
+| 对象一多就卡 | broad phase 网格（格边长 ≈ 2× 最大物体）、GPU 实例化、图集、LOD、时间分片 | 30 / 29 / 33 / 03 / 32 |
+
+## 边界
+
+- 上游站点是**可视化示例**站：动画与逐字 prompt 不在本仓库，本 skill 只给可用于实现的蒸馏结论。
+- 具体引擎的 API、组件名、坐标约定千差万别（Y 轴向上/向下、左手/右手系），照抄伪代码前先确认项目约定。
+- 数值若要"手感级"精确，在自己的项目里用真实分辨率与帧率 A/B；不要拿别处的数字直接当最终值。
+- 维护本 skill（重蒸馏、刷新快照日期）见仓库根 `AGENTS.md`。

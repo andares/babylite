@@ -27,7 +27,7 @@
    - 项目安装的 `@babylonjs/lite` **比快照新**，签名或用起来的行为对不上；
    - 要判断"这个能力**现在**支不支持"（功能差距表会随版本变）；
    - 用户**明确要求最新文档**。
-   确认本地已过期后，按仓库根 `AGENTS.md` 的刷新流程更新快照。
+   确认本地已过期后，按本仓库（skill 源码仓库）根目录 `AGENTS.md` 的刷新流程更新快照。
 
 ## 路径约定
 
@@ -67,4 +67,4 @@ Markdown 链接（如 INDEX.md 里的 `topics/01-scene-setup.md`）按 Markdown 
 - 抓取快照：`references/raw-doc/`（每页头部含 `source:` 原始 URL 与 `title` / `section` 元信息）。
 - 蒸馏速查：`references/INDEX.md` + `references/topics/`（13 个主题），由脚本提取 + AI 蒸馏生成。
 - 中间提取数据（每页函数清单 / 章节结构 / BJS→Lite 对照表）保存在原项目 `.firecrawl/build/`，**未随本仓库分发**。
-- 刷新流程与校验脚本见仓库根 `AGENTS.md`。
+- 刷新流程与校验脚本见本仓库根目录 `AGENTS.md`。

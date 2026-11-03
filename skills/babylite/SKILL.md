@@ -21,7 +21,7 @@ metadata:
 
 ## 路径约定（先读）
 
-- 本 skill 的 base directory 就是含本 `SKILL.md` 的仓库根目录。
+- 本 skill 的 base directory 就是含本 `SKILL.md` 的目录（本仓库中是 `skills/babylite/`）。
 - **本 skill 中的一切文件路径都相对 base directory**，如 `references/INDEX.md` 实际是 `<base>/references/INDEX.md`。
   在被开发项目里工作时，用 base directory 拼绝对路径再读文件。
 - Markdown 链接（如 `references/INDEX.md` 内的 `topics/01-scene-setup.md`）按常规相对其所在文件解析。
@@ -101,4 +101,4 @@ grep -n "registerScene" <base>/references/INDEX.md
 - **要最新文档就去官网**：本快照抓取于 2026-08-29（官方 61 页），需要更新的内容时读官方站点
   <https://doc.babylonjs.com/lite/>（上表第 5 跳；"某能力现在支持了吗"这类问题同样走它）。
   与线上冲突时以线上为准；确认快照已过期后，按 `AGENTS.md` 的刷新流程更新本 skill。
-- 维护本 skill（刷新快照、重蒸馏、校验链接）见仓库根 `AGENTS.md`。
+- 维护本 skill（刷新快照、重蒸馏、校验链接）见本仓库（skill 源码仓库）根目录的 `AGENTS.md`。

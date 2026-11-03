@@ -2,3 +2,6 @@ node_modules/
 *.tgz
 pnpm-debug.log*
 .DS_Store
+
+# Fetched on demand by scripts/fetch-gamedev.mjs; upstream text is not redistributed.
+skills/gamedev-cheatsheet/references/raw-doc/
