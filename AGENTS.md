@@ -53,6 +53,7 @@
 
 ```text
 .
+├── .github/workflows/publish.yml      # 正常发版：tag 推送 → OIDC trusted publishing（无 token）
 ├── skills/
 │   ├── babylite/
 │   │   ├── SKILL.md                  # skill 入口（检索协议 + 高频陷阱）
@@ -227,6 +228,34 @@ pnpm verify          # 等价 node scripts/verify-docs.mjs
 ### 发布与分发
 
 > ⛔ 下面这些命令**只能由仓库所有者（人类）执行**。agent 只允许跑 `--dry-run` 形式与 `pnpm verify`。
+
+**正常发版（2026-11 起）：tag 是发版意图，CI 是发版执行。**
+在默认分支上让 `package.json`、每个 `skills/<name>/SKILL.md` 的 `metadata.version` 与 `CHANGELOG.md`
+顶部条目同为 `X.Y.Z`，提交 release commit；`pnpm verify` 后执行 `pnpm tag-current` 创建 `vX.Y.Z`，
+再由人类执行 `git push origin master --tags`。tag 触发 `.github/workflows/publish.yml`，由它用 OIDC
+trusted publishing 发布 `@andares/babylite`（**无 token、无发布时 2FA、自动带 provenance**）。
+本地 npm token 不参与正常发版，只留作读取与应急 staging（`npm stage publish`）。
+
+**一次性信任配置**（npm ≥ 11.15 + 通行密钥/安全密钥 2FA）：
+
+```bash
+npm trust github @andares/babylite --repo andares/babylite --file publish.yml --env npm --allow-publish
+```
+
+`--file` 对应 `.github/workflows/publish.yml`，`--env` 对应工作流里的 `environment: npm`；两者改名必须同步
+重建信任配置，否则发布会报 ENEEDAUTH。**配置后两天内必须完成一次成功发布**，否则配置过期，只能删除重建。
+
+**CI 侧的硬校验**：frozen lockfile 安装与 `pnpm verify` 必须通过；tag 去掉 `v` 必须等于 `package.json`
+版本；tag 必须在默认分支上；tarball 必须带每个 skill 与 `bin/babylite.mjs`。发布命令是
+`npm publish <tarball> --provenance --access public`，**不要设置 `NPM_TOKEN` / `NODE_AUTH_TOKEN`**。
+版本已存在时跳过发布，便于用 `workflow_dispatch` 从同一个 tag 重跑。
+
+**紧急路径**：CI 不可用时才用本地 staging——`pnpm pack` 后 `npm stage publish <tgz>`
+（需要本地 token + 2FA，再人工审批）；它不产生 provenance，不要用它替代正常发版。
+
+#### 原有本地发布脚本（保留，未修改）
+
+下面 `pnpm release` 是迁移前的直接发布路径，为兼容性原样保留，不是正常 CI 发版路径：
 
 ```bash
 pnpm release patch                  # 1.0.1 → 1.0.2（也支持 minor / major）

@@ -161,6 +161,41 @@ grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 本仓库自身开发**只用 pnpm**（`packageManager` 固定，锁文件是 `pnpm-lock.yaml`）；包仍然发布到 npm registry。
 上面的用户安装命令不受此约束。
 
+### 正常发版：tag → GitHub Actions → npm
+
+正常发版使用 [`.github/workflows/publish.yml`](.github/workflows/publish.yml) 与 npm trusted publishing：
+不需要 npm token、发布时不需要 2FA，并自动附带 provenance 证明。tag 约定为 **`vX.Y.Z`**，对应
+`@andares/babylite@X.Y.Z`。
+
+1. 在默认分支上，把 `package.json` 与每个 `skills/<name>/SKILL.md` 的 `metadata.version` 设置为同一个
+   `X.Y.Z`，在 `CHANGELOG.md` 顶部加入本版条目，并提交 release commit。
+2. 执行 `pnpm verify`，再执行 `pnpm tag-current`，按 `package.json` 的版本创建 `vX.Y.Z`。
+3. 仓库所有者推送 release commit 与 tag；tag 推送会触发工作流：
+
+   ```bash
+   git push origin master --tags
+   ```
+
+   工作流使用 frozen lockfile 安装、校验资料包，拒绝版本不一致或不在默认分支上的 tag，检查 tarball，
+   最后执行 `npm publish <tarball> --provenance --access public`。
+4. 工作流成功后，用 `pnpm gh-release vX.Y.Z` 创建或补建 GitHub Release（这一步仍使用 `GITHUB_TOKEN`，
+   与 npm 认证无关）。
+
+**一次性的 npm 配置**（仓库所有者执行；需 npm ≥ 11.15 与安全密钥/通行密钥 2FA）：
+
+```bash
+npm trust github @andares/babylite --repo andares/babylite --file publish.yml --env npm --allow-publish
+```
+
+`--file` 就是 `.github/workflows/publish.yml`，`--env` 必须等于工作流里的 `environment: npm`。
+信任配置创建后两天内若没有一次成功发布就会过期，所以应在第一次 CI 发版前再配置；过期后在 npmjs.com
+删除并重建即可。
+
+### 原有本地发布脚本（保持不变）
+
+下面原有的 `pnpm release` 流程为兼容性原样保留。它使用执行者本地的 npm 凭据直接发布，**不是**上面的
+正常 CI 发版路径。
+
 ```bash
 pnpm install                     # 无依赖，仅同步锁文件
 pnpm verify                      # 跨所有 skill 校验链接 / 路径 / 版本

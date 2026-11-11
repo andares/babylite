@@ -1,0 +1,213 @@
+---
+name: publish
+
+# Releases are cut by pushing a `vX.Y.Z` tag; this workflow does the registry
+# write. Authentication is OIDC, not a stored token: `id-token: write` lets the
+# npm registry verify that *this* workflow, in *this* repository, on *this* tag
+# is the publisher ("trusted publishing"). No NPM_TOKEN / NODE_AUTH_TOKEN
+# exists here, and no 2FA code is involved.
+#
+# One-time setup, run by the repository owner (npm >= 11.15.0, passkey 2FA):
+#   npm trust github @andares/babylite \
+#     --repo andares/babylite --file publish.yml --env npm --allow-publish
+# `--file` must be this filename, `--env` must equal `environment:` below,
+# and package.json `repository.url` must point at andares/babylite. The
+# configuration expires if no publish succeeds within two days, so configure
+# it right before the first tag push.
+#
+# Provenance attestations are generated automatically for a public package
+# published from a public repository over trusted publishing; `--provenance`
+# is passed anyway so the intent is visible in the command.
+
+"on":
+  push:
+    tags: ['v*']
+  # Re-run against a tag (Run workflow -> Use workflow from -> tag vX.Y.Z)
+  # after a failed publish.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish @andares/babylite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm  # must equal `npm trust github ... --env npm`
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          persist-credentials: false  # nothing here needs git credentials
+          fetch-depth: 0  # the default-branch check needs the history
+
+      # No `version` input on purpose: the action reads `packageManager`
+      # (pnpm@12.3.4) from package.json, so CI and the lockfile cannot drift.
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1  # v4
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444  # v5
+        with:
+          node-version: 24  # trusted publishing needs node >= 22.14
+          registry-url: https://registry.npmjs.org
+          # Do not restore runtime artifacts in the publishing job. There was
+          # no pre-existing CI cache here, and this package has no dependencies
+          # to speed up; a clean store avoids cache-poisoning the release.
+          package-manager-cache: false
+
+      - name: Read package name and version
+        run: |
+          name="$(node -p 'require("./package.json").name')"
+          version="$(node -p 'require("./package.json").version')"
+          echo "PACKAGE_NAME=${name}" >> "${GITHUB_ENV}"
+          echo "PACKAGE_VERSION=${version}" >> "${GITHUB_ENV}"
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      # The repository has no build step and no test script: `pnpm verify` *is*
+      # the gate (link / path / version checks across every skill, plus the
+      # package.json <-> SKILL.md <-> CHANGELOG version agreement).
+      - name: Verify docs bundle
+        run: pnpm verify
+
+      # A tag that disagrees with package.json is the only way to burn a
+      # version number npm never lets you reuse, so refuse to publish then.
+      - name: Check the tag matches package.json
+        run: |
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::This workflow only publishes released tags."
+            echo "::error::Re-run workflow_dispatch from a tag ref (vX.Y.Z)."
+            exit 1
+          fi
+          case "${GITHUB_REF_NAME}" in
+            v*) tag="${GITHUB_REF_NAME}" ;;
+            *)
+              echo "::error::Tag ${GITHUB_REF_NAME} is not vX.Y.Z."
+              exit 1
+              ;;
+          esac
+          if [ "${tag#v}" != "${PACKAGE_VERSION}" ]; then
+            echo "::error::Tag ${tag} does not match package.json"
+            echo "::error::version ${PACKAGE_VERSION} — tag the release commit."
+            exit 1
+          fi
+          echo "tag ${tag} matches package.json ${PACKAGE_VERSION}"
+
+      # Only commits that are on the default branch may reach the registry: a
+      # tag on an unmerged branch would publish code nobody reviewed.
+      - name: Check the tag is on the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          remote_ref="refs/remotes/origin/${DEFAULT_BRANCH}"
+          git fetch --no-tags --quiet origin \
+            "+refs/heads/${DEFAULT_BRANCH}:${remote_ref}"
+          if ! git merge-base --is-ancestor HEAD "${remote_ref}"; then
+            echo "::error::${GITHUB_REF_NAME} is not on ${DEFAULT_BRANCH}."
+            exit 1
+          fi
+          echo "tag ${GITHUB_REF_NAME} is on ${DEFAULT_BRANCH}"
+
+      # The OIDC token exchange lives in npm itself (>= 11.5.1), and current
+      # Node 24 ships a new enough npm. Fail closed rather than installing a
+      # mutable tool at publish time or attempting an unauthenticated PUT.
+      - name: Check npm supports trusted publishing
+        run: |
+          supports_oidc() {
+            node -e '
+            const [major, minor] = process.argv[1].split(".").map(Number);
+            const ok = major > 11 || (major === 11 && minor >= 5);
+            process.exit(ok ? 0 : 1);
+            ' "$1"
+          }
+          if ! supports_oidc "$(npm -v)"; then
+            echo "::error::npm $(npm -v) at $(command -v npm) is too old."
+            echo "::error::Trusted publishing needs npm >= 11.5.1."
+            exit 1
+          fi
+          echo "publishing with npm $(npm -v) / node $(node -v)"
+
+      # Re-running a workflow for an already published version is a no-op, not
+      # a failure: re-runs after a flaky attestation check must not be blocked.
+      - name: Detect an already-published version
+        id: state
+        run: |
+          spec="${PACKAGE_NAME}@${PACKAGE_VERSION}"
+          if npm view "${spec}" version > /dev/null 2>&1; then
+            echo "published=true" >> "${GITHUB_OUTPUT}"
+            echo "::notice::${spec} is already published — nothing to do."
+          else
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # Pack once and publish exactly that file: what the checks below inspect
+      # is byte-for-byte what the registry receives.
+      - name: Pack the tarball CI will publish
+        id: pack
+        if: steps.state.outputs.published != 'true'
+        run: |
+          pnpm pack --json --pack-destination "${RUNNER_TEMP}" \
+            > "${RUNNER_TEMP}/pack.json"
+          node -e '
+          const { readFileSync, readdirSync, appendFileSync } =
+            require("node:fs");
+          const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+          const raw = readFileSync(process.argv[1], "utf8");
+          const pack = JSON.parse(raw.slice(raw.indexOf("{")));
+          const shipped = pack.files.map((file) => file.path);
+          const present = (item) => {
+            const base = item.replace(/\/$/, "");
+            return shipped.some(
+              (path) => path === base || path.startsWith(base + "/"),
+            );
+          };
+          const skills = readdirSync("skills").map(
+            (dir) => "skills/" + dir + "/SKILL.md",
+          );
+          const bins = Object.values(pkg.bin ?? {}).map(
+            (target) => target.replace(/^\.\//, ""),
+          );
+          const required = [...pkg.files, ...skills, ...bins];
+          const missing = required.filter((item) => !present(item));
+          if (missing.length > 0) {
+            console.error("tarball is missing: " + missing.join(", "));
+            process.exit(1);
+          }
+          appendFileSync(
+            process.env.GITHUB_OUTPUT,
+            "tarball=" + pack.filename + "\n",
+          );
+          console.log("tarball: " + shipped.length + " files, all required");
+          ' "${RUNNER_TEMP}/pack.json"
+
+      - name: Publish the tarball with provenance
+        if: steps.state.outputs.published != 'true'
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: npm publish "${TARBALL}" --provenance --access public
+
+      # Acceptance check for the migration itself: the version must carry an
+      # attestation. Registry reads can lag a few seconds, so retry. A missing
+      # attestation fails the job: the registry write cannot be rolled back,
+      # but a publish without provenance must not look like a green release.
+      - name: Confirm the provenance attestation
+        if: steps.state.outputs.published != 'true'
+        run: |
+          spec="${PACKAGE_NAME}@${PACKAGE_VERSION}"
+          for _ in 1 2 3 4 5 6; do  # retry: the registry read can lag
+            attestations="$(npm view "${spec}" dist.attestations \
+              --json 2> /dev/null || true)"
+            if printf '%s' "${attestations}" | grep -Eq 'provenance|url'; then
+              echo "${spec} is published with a provenance attestation."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::no attestation visible yet for ${spec}."
+          echo "::error::check by hand: npm view ${spec} dist.attestations"
+          exit 1

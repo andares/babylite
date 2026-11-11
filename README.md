@@ -175,6 +175,41 @@ This repository uses **pnpm only** for its own development workflow (`packageMan
 `pnpm-lock.yaml`); the package is still published to the npm registry. User-facing install commands above are
 unaffected by that.
 
+### Normal release: tag → GitHub Actions → npm
+
+Normal releases use [`.github/workflows/publish.yml`](.github/workflows/publish.yml) and npm trusted publishing:
+no npm token, no publish-time 2FA, and automatic provenance attestations. The tag convention is **`vX.Y.Z`** for
+`@andares/babylite@X.Y.Z`.
+
+1. On the default branch, set the same `X.Y.Z` in `package.json` and every `skills/<name>/SKILL.md`
+   `metadata.version`, prepend the `CHANGELOG.md` section, and commit the release.
+2. Run `pnpm verify`, then `pnpm tag-current` to create `vX.Y.Z` from `package.json`.
+3. The repository owner pushes the release commit and tag; that tag starts the workflow:
+
+   ```bash
+   git push origin master --tags
+   ```
+
+   The workflow installs with the frozen lockfile, verifies the bundle, rejects a tag/version mismatch or a tag
+   outside the default branch, checks the tarball, and runs `npm publish <tarball> --provenance --access public`.
+4. After the workflow is green, create or repair the GitHub Release with `pnpm gh-release vX.Y.Z` (this still uses
+   `GITHUB_TOKEN`; it is separate from npm authentication).
+
+**One-time npm setup** (repository owner; npm ≥ 11.15 with passkey/security-key 2FA):
+
+```bash
+npm trust github @andares/babylite --repo andares/babylite --file publish.yml --env npm --allow-publish
+```
+
+`--file` is `.github/workflows/publish.yml` and `--env` must equal the workflow's `environment: npm`. The trust
+configuration expires if no publish succeeds within two days of being created, so configure it shortly before the
+first CI release. If it expires, delete and recreate it on npmjs.com.
+
+### Existing local release helper (unchanged)
+
+The pre-existing `pnpm release` flow below is intentionally unchanged for compatibility. It publishes locally with
+the caller's npm credentials and is **not** the normal CI release path above.
+
 ```bash
 pnpm install                     # no dependencies; keeps the lockfile in sync
 pnpm verify                      # link / path / version checks across every skill
