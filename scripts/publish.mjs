@@ -12,16 +12,21 @@
  *   pnpm release major   # 1.0.1 → 2.0.0   (minor + patch zeroed)
  *
  * Exactly one of `major | minor | patch` is required. A higher-level bump
- * zeroes every lower level. Flags: `--dry-run` (plan only), `--no-push`
- * (publish to the registry but skip the GitHub push/release step),
- * `--force-publish` (ignore the origin identity check), `--yes` (accepted for
- * compatibility only — see below).
+ * zeroes every lower level. Flags: `--dry-run` (plan only), `--prepare-only`
+ * (stop after the local commit + tag), `--no-wait` (push and return without
+ * waiting for npm), `--force-publish` (ignore the origin identity check), and
+ * `--yes` (accepted for compatibility only — see below).
+ *
+ * `--no-push` is intentionally rejected: its old meaning was "publish locally
+ * without pushing", which would bypass OIDC and provenance. Use
+ * `--prepare-only` when the tag should not be pushed yet.
  *
  * HUMAN-ONLY (see AGENTS.md): who may run a release is a **rule, not a lock**.
  * There used to be a terminal check plus a confirmation prompt here; both were
  * removed on the owner's instruction — one friction point per release cost more
- * than the mistake it guarded against. Agents do not run `pnpm release`, `git
- * push`, or anything else that changes public state; that prohibition lives in
+ * than the mistake it guarded against. Agents may run `--dry-run` and
+ * `--prepare-only`, but never the pushing form of `pnpm release`, `git push`,
+ * or anything else that changes public state; that prohibition lives in
  * AGENTS.md, which is what agents read before touching this repository.
  *
  * Flow:
@@ -33,14 +38,19 @@
  *     previous tag — the same range GitHub summarises for the Release)
  *   → git commit `chore: release vX.Y.Z` + tag `vX.Y.Z`
  *     (via scripts/tag-current.mjs — skips if the tag already exists)
- *   → `pnpm publish --no-git-checks` (`prepublishOnly` re-runs verify-docs as
- *     the publish gate)
- *   → 仅在发布成功后：`git push origin <branch> --tags` + `scripts/github-release.mjs`
- *     创建 GitHub Release（best-effort；未设 token / 已存在 / 失败都只警告不中止，
+ *   → `git push origin <branch> refs/tags/vX.Y.Z`  ← 这一下就是「发版」
+ *   → GitHub Actions `.github/workflows/publish.yml` 用 OIDC 发布到 npm
+ *     （无 npm token、无发布时 2FA、自动 provenance）
+ *   → 轮询 npm，确认版本与 provenance 都已落地（`--no-wait` 可跳过）
+ *   → 确认后调用 `scripts/github-release.mjs` 创建 GitHub Release
+ *     （best-effort；未设 token / 已存在 / 失败都只警告不中止，
  *     事后可用 `pnpm gh-release vX.Y.Z` 补建）。
  *
- * 发布前会先 `git push --dry-run`：registry 写入发生在 push 之前，push 失败会把
- * 版本停在"npm 有、GitHub 没有"的状态，所以这个问题必须在改任何东西之前暴露。
+ * 发版语义：**tag 是发版意图，CI 是发版执行**。本脚本不再直接写 registry；
+ * 本地 npm token 只保留读取与应急 staging（`npm stage publish`）。因此
+ * `git push` 失败就是发版失败（tag 不上去，工作流不会触发），必须中止。
+ *
+ * 发布前会先 `git push --dry-run`：push 不通就不该产生 release commit 和 tag。
  *
  * Why both a registry release and a git push: the registry keeps the versioned
  * artifact, while skills.sh indexes the **public GitHub repository** and needs
@@ -48,16 +58,16 @@
  * `npx skills add andares/babylite --skill <name>`.
  *
  * Notes:
- *  - Git commit + tag are part of the release. `pnpm publish` is the only step
- *    that touches the network; a failure there leaves the version bumped and
- *    tagged, with the rollback printed below.
- *  - `--no-git-checks` is passed because unrelated uncommitted work in the tree
- *    is warned about, not treated as fatal; the version-bump commit is staged
- *    explicitly.
+ *  - Git commit + tag are part of the preparation. The only network write
+ *    before CI is the branch + tag push; npm publishing happens in Actions.
  *  - The published tarball ships every `skills/<name>/` bundle, `AGENTS.md`, and
  *    `bin/` (package.json "files"); `scripts/` is never published.
  *  - GitHub Release 需要 fine-grained token（Contents: write），存于
- *    GITHUB_TOKEN 环境变量；创建失败不影响已发布的 npm 包。
+ *    GITHUB_TOKEN 环境变量；创建失败不影响已推送的 tag 与 npm 发布。
+ *  - `--no-wait` 不等 npm，也不自动建 Release；CI 绿色后用
+ *    `pnpm gh-release vX.Y.Z` 补建。
+ *  - 应急（CI 不可用）：`pnpm pack` 后 `npm stage publish <tgz>`（staging，
+ *    需要本地 token + 2FA；不要用它替代正常发版）。
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -95,20 +105,40 @@ const args = process.argv.slice(2).filter((a) => a !== '--');
 const flags = args.filter((a) => a.startsWith('--'));
 const positional = args.filter((a) => !a.startsWith('--'));
 const dryRun = flags.includes('--dry-run');
-const skipPush = flags.includes('--no-push');
+const prepareOnly = flags.includes('--prepare-only');
+const noWait = flags.includes('--no-wait');
 const forcePublish = flags.includes('--force-publish');
 
-const KNOWN = ['--dry-run', '--no-push', '--force-publish', '--yes'];
+const KNOWN = [
+  '--dry-run',
+  '--prepare-only',
+  '--no-push',
+  '--no-wait',
+  '--force-publish',
+  '--yes',
+];
 const UNKNOWN = flags.filter((f) => !KNOWN.includes(f));
 if (!BUMPS.includes(positional[0]) || positional.length !== 1 || UNKNOWN.length > 0) {
   console.error(
-    `${C.red}${C.bold}Usage: pnpm release <${BUMPS.join('|')}> [--dry-run] [--no-push] [--force-publish] [--yes]${C.reset}` +
-      `\n  Bump the package version and publish to the npm registry (requires exactly one bump argument).` +
+    `${C.red}${C.bold}Usage: pnpm release <${BUMPS.join('|')}> [--dry-run] [--prepare-only] [--no-wait] [--force-publish] [--yes]${C.reset}` +
+      `\n  Bump, commit and tag a release, push the tag, and let GitHub Actions publish it.` +
       `\n  --dry-run        preview the plan without changing anything.` +
-      `\n  --no-push        publish to the registry but skip git push and the GitHub Release.` +
-      `\n  --force-publish  publish even when origin does not match package.json repository.url.` +
+      `\n  --prepare-only   stop after the local commit + tag; print the push command.` +
+      `\n  --no-wait        push and return without polling npm or creating a Release.` +
+      `\n  --force-publish  release even when origin does not match package.json repository.url.` +
       `\n  --yes            accepted for compatibility; a release no longer asks or checks anything.`,
   );
+  process.exit(1);
+}
+if (flags.includes('--no-push')) {
+  console.error(
+    `${C.red}--no-push used to publish locally without pushing; that path bypasses OIDC.${C.reset}` +
+      `\n  Use --prepare-only to stop after the local commit + tag without publishing.`,
+  );
+  process.exit(1);
+}
+if (prepareOnly && noWait) {
+  console.error(`${C.red}--prepare-only and --no-wait cannot be used together.${C.reset}`);
   process.exit(1);
 }
 const bump = positional[0];
@@ -155,6 +185,65 @@ function run(cmd, cmdArgs, opts = {}) {
 
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const git = process.platform === 'win32' ? 'git.exe' : 'git';
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** Interpret every shape returned by `npm view ... dist.attestations --json`. */
+function hasAttestation(raw) {
+  const text = (raw ?? '').trim();
+  if (text === '') return false;
+  try {
+    const value = JSON.parse(text);
+    if (Array.isArray(value)) {
+      return value.some((item) => item && typeof item === 'object' && Object.keys(item).length > 0);
+    }
+    return value !== null && typeof value === 'object' && Object.keys(value).length > 0;
+  } catch {
+    return /provenance|url/.test(text);
+  }
+}
+
+/**
+ * Wait for both the public version and its attestation. A false result never
+ * means "roll back": the tag is already public and CI may still be running.
+ */
+async function waitForNpm(name, version, { attempts = 40, delayMs = 15000 } = {}) {
+  const spec = `${name}@${version}`;
+  let announcedAttestationWait = false;
+  console.log(
+    `${C.dim}  等待 ${spec} 与 provenance（Ctrl-C 可随时退出，不影响已推的 tag）${C.reset}`,
+  );
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const probe = spawnSync(npm, ['view', spec, 'version', '--prefer-online'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    if (probe.error) {
+      console.error(`\n${C.red}无法执行 npm view：${probe.error.message}${C.reset}`);
+      return false;
+    }
+    if (probe.status === 0 && (probe.stdout ?? '').trim() === version) {
+      const attestation = spawnSync(
+        npm,
+        ['view', spec, 'dist.attestations', '--json', '--prefer-online'],
+        { cwd: ROOT, encoding: 'utf8' },
+      );
+      if (attestation.status === 0 && hasAttestation(attestation.stdout)) {
+        console.log(`\n${C.green}✅ ${spec} 已发布，provenance 已附${C.reset}`);
+        return true;
+      }
+      if (!announcedAttestationWait) {
+        console.log(`\n${C.dim}  版本已可见，等待 provenance attestation…${C.reset}`);
+        announcedAttestationWait = true;
+      }
+    }
+    process.stdout.write('.');
+    if (attempt < attempts - 1) await sleep(delayMs);
+  }
+  console.log('');
+  return false;
+}
 
 function tagExists(tag) {
   return (
@@ -165,33 +254,47 @@ function tagExists(tag) {
   );
 }
 
-const branch =
-  run(git, ['branch', '--show-current'], { stdio: 'pipe', allowFailure: true })
-    .stdout.toString()
-    .trim() || 'master';
+const branch = run(git, ['branch', '--show-current'], { stdio: 'pipe', allowFailure: true })
+  .stdout.toString()
+  .trim();
+const originHead = run(git, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], {
+  stdio: 'pipe',
+  allowFailure: true,
+})
+  .stdout.toString()
+  .trim();
+const defaultBranch = originHead.startsWith('origin/') ? originHead.slice(7) : 'master';
 
 if (dryRun) {
+  const targetBranch = branch || '<detached HEAD>';
   console.log(`\n${C.dim}--dry-run -- nothing changed. Would run:${C.reset}`);
+  console.log(`  0. release branch: ${targetBranch} (required: ${defaultBranch})`);
   console.log(
-    `  1. push preflight: git push --dry-run origin ${branch} --tags` +
-      (skipPush ? `（--no-push：跳过）` : ''),
+    `  1. push preflight: git push --dry-run origin ${targetBranch}` +
+      (prepareOnly ? `（--prepare-only：跳过网络预检）` : ''),
   );
   console.log(`  2. node scripts/verify-docs.mjs + pnpm pack --dry-run`);
   console.log(`  3. bump package.json + ${SKILL_PATHS.length} × SKILL.md metadata.version + CHANGELOG.md → ${next}`);
   console.log(
     `  4. git commit -m "chore: release v${next}" + tag-current` +
-      (tagExists(`v${next}`) ? `（tag v${next} 已存在，跳过打 tag）` : `（git tag v${next}）`),
+      (tagExists(`v${next}`) ? `（tag 已存在，实际执行会中止）` : `（git tag v${next}）`),
   );
-  console.log(`  5. pnpm publish --no-git-checks`);
-  if (skipPush) {
-    console.log(`  6. --no-push：跳过 git push 与 GitHub Release`);
+  if (prepareOnly) {
+    console.log(`  5. --prepare-only：停在 push 之前，不发布、不建 Release`);
   } else {
-    console.log(
-      `  6. git push origin ${branch} --tags + GitHub Release v${next}` +
-        (process.env.GITHUB_TOKEN
-          ? `（scripts/github-release.mjs，notes 取自 CHANGELOG.md）`
-          : `（未设置 GITHUB_TOKEN → 仅 push，Release 跳过；稍后可 pnpm gh-release v${next} 补建）`),
-    );
+    console.log(`  5. git push origin ${targetBranch} refs/tags/v${next} ← 触发 GitHub Actions`);
+    console.log(`  6. CI: verify → 校验 tag==package.json → npm publish <tgz> --provenance --access public`);
+    if (noWait) {
+      console.log(`  7. --no-wait：不轮询 npm，也不自动建 GitHub Release`);
+    } else {
+      console.log(`  7. 轮询 npm 确认 ${pkg.name}@${next} 与 provenance`);
+      console.log(
+        `  8. GitHub Release v${next}` +
+          (process.env.GITHUB_TOKEN
+            ? `（scripts/github-release.mjs，notes 取自 CHANGELOG.md）`
+            : `（未设置 GITHUB_TOKEN → 跳过；稍后可 pnpm gh-release v${next} 补建）`),
+      );
+    }
   }
   process.exit(0);
 }
@@ -230,20 +333,79 @@ if (!forcePublish) {
 // to live here were removed on the owner's instruction — the per-release
 // friction cost more than the mistake it guarded against.
 
-// The registry write happens before the git push, so a push that cannot succeed
-// would strand the version on npm with no tag and no Release on GitHub. The
-// release commit does not exist yet, but credentials, non-fast-forward and tag
-// conflicts are decided by the remote — so ask it now, while nothing is final.
-if (!skipPush) {
-  const dry = run(git, ['push', '--dry-run', 'origin', branch, '--tags'], {
+// The workflow publishes default-branch tags only. Fail before mutating files
+// when this checkout cannot produce a release the workflow would accept.
+if (!branch) {
+  console.error(`${C.red}Refusing to release from a detached HEAD.${C.reset}`);
+  process.exit(1);
+}
+if (branch !== defaultBranch) {
+  console.error(
+    `${C.red}Releases must be cut on the default branch ${defaultBranch}; current branch is ${branch}.${C.reset}`,
+  );
+  process.exit(1);
+}
+if (tagExists(`v${next}`)) {
+  console.error(
+    `${C.red}Tag v${next} already exists locally — refusing to replace it.${C.reset}` +
+      `\n  Choose another bump, or inspect the existing tag before continuing.`,
+  );
+  process.exit(1);
+}
+
+// The tag push is the only local write to public state. Check everything that
+// can be checked before creating the release commit: remote tag collision,
+// registry version collision, credentials and branch fast-forward.
+if (!prepareOnly) {
+  const remoteTag = run(
+    git,
+    ['ls-remote', '--exit-code', '--tags', 'origin', `refs/tags/v${next}`],
+    { stdio: 'pipe', allowFailure: true },
+  );
+  if (remoteTag.status === 0) {
+    console.error(`${C.red}Tag v${next} already exists on origin.${C.reset}`);
+    process.exit(1);
+  }
+  if (remoteTag.status !== 2) {
+    console.error(
+      `${C.red}Could not check origin for tag v${next}; nothing was changed.${C.reset}` +
+        `\n${`${remoteTag.stdout}${remoteTag.stderr}`.trim()}`,
+    );
+    process.exit(remoteTag.status ?? 1);
+  }
+
+  const registry = spawnSync(npm, ['view', `${pkg.name}@${next}`, 'version'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  if (registry.error) {
+    console.error(`${C.red}Could not execute npm view: ${registry.error.message}${C.reset}`);
+    process.exit(1);
+  }
+  if (registry.status === 0) {
+    console.error(
+      `${C.red}${pkg.name}@${next} already exists on npm — choose another version.${C.reset}`,
+    );
+    process.exit(1);
+  }
+  const registryDetail = `${registry.stdout ?? ''}${registry.stderr ?? ''}`;
+  if (!/E404|No match found|version not found/i.test(registryDetail)) {
+    console.error(
+      `${C.red}Could not confirm that ${pkg.name}@${next} is unpublished; nothing was changed.${C.reset}` +
+        `\n${registryDetail.trim()}`,
+    );
+    process.exit(registry.status ?? 1);
+  }
+
+  const dry = run(git, ['push', '--dry-run', 'origin', branch], {
     stdio: 'pipe',
     allowFailure: true,
   });
   if (dry.status !== 0) {
     console.error(
-      `${C.red}Refusing to publish: \`git push origin ${branch} --tags\` would fail.${C.reset}` +
+      `${C.red}Refusing to release: \`git push origin ${branch}\` would fail.${C.reset}` +
         `\n  Resolve that first (upstream moved on, credentials, protected branch).` +
-        `\n  Nothing has been bumped, tagged or published.` +
+        `\n  Nothing has been bumped or tagged.` +
         `\n${`${dry.stdout}${dry.stderr}`.trim().split('\n').join('\n  ')}`,
     );
     process.exit(1);
@@ -355,58 +517,86 @@ run(git, ['add', 'package.json', ...SKILL_PATHS, 'CHANGELOG.md']);
 run(git, ['commit', '-m', `chore: release v${next}`]);
 run(process.execPath, [join(ROOT, 'scripts', 'tag-current.mjs')]);
 
-// 4. Publish (prepublishOnly re-runs verify-docs as the publish gate).
-step('pnpm publish');
-const publish = run(pnpm, ['publish', '--no-git-checks'], { allowFailure: true });
-if (publish.status !== 0) {
-  console.error(
-    `${C.red}Publish failed. The version bump is already committed + tagged as v${next}.` +
-      `\n  To roll back: git tag -d v${next} && git reset --hard HEAD~1${C.reset}`,
+// 4. --prepare-only is the safe local checkpoint: commit + tag, no push.
+if (prepareOnly) {
+  step('prepare-only：停在 push 之前');
+  console.log(
+    `${C.yellow}未推送——npm 上还不会出现 v${next}。确认后执行：${C.reset}` +
+      `\n  git push origin ${branch} refs/tags/v${next}` +
+      `\n${C.dim}推 tag 会触发 GitHub Actions 的 publish 工作流（OIDC，无 token）。${C.reset}`,
   );
-  process.exit(publish.status ?? 1);
+  process.exit(0);
 }
 
-// 5. GitHub: push branch + tags, then create the Release. skills.sh indexes the
-//    public repo, so a failed push also means the new version is not discoverable
-//    there — reported loudly but not fatal (the registry publish already succeeded).
-if (skipPush) {
-  step('skip GitHub push (--no-push)');
-  console.log(`${C.yellow}已跳过 git push 与 GitHub Release；skills.sh 只有在推送后才会看到新版本。${C.reset}`);
-} else {
-  step('git push + GitHub Release');
-  const push = run(git, ['push', 'origin', branch, '--tags'], { allowFailure: true });
-  if (push.status !== 0) {
-    console.warn(
-      `${C.yellow}git push 失败（可能此前已推过，可忽略）。` +
-        `若远端还没有 tag v${next}，Release 将无法指向 release commit，skills.sh 也看不到新版本。${C.reset}`,
+// 5. Push the release commit and exactly one tag. This triggers CI; a failed
+//    push means no registry write was requested and must remain a hard error.
+step(`git push（${branch} + tag v${next}）→ 触发 CI 发布`);
+const push = run(git, ['push', 'origin', branch, `refs/tags/v${next}`], {
+  allowFailure: true,
+});
+if (push.status !== 0) {
+  console.error(
+    `${C.red}git push 失败——tag v${next} 未推送，CI 不会发布。${C.reset}` +
+      `\n  本地 commit + tag 已就绪；修好远端问题后重试：` +
+      `\n  git push origin ${branch} refs/tags/v${next}` +
+      `\n  决定不发这一版：git tag -d v${next} && git reset --hard HEAD~1`,
+  );
+  process.exit(push.status ?? 1);
+}
+const actionsUrl = `https://github.com/${ghRepo}/actions/workflows/publish.yml`;
+console.log(`${C.green}✅ 已推送 tag v${next}${C.reset}\n${C.dim}工作流：${actionsUrl}${C.reset}`);
+
+// 6. Do not claim a successful npm release until both public reads succeed.
+//    A timeout leaves the remote tag alone and returns non-zero; rerunning the
+//    bump command would create the *next* version, so it is not the recovery.
+if (!noWait) {
+  step(`等待 npm 确认 v${next}`);
+  const confirmed = await waitForNpm(pkg.name, next);
+  if (!confirmed) {
+    console.error(
+      `${C.red}tag 已推送，但 npm 版本或 provenance 尚未确认。${C.reset}` +
+        `\n  查看工作流：${actionsUrl}` +
+        `\n  不要重跑 pnpm release（它会递增下一版），也不要删除远端 tag。` +
+        `\n  修复后从 tag v${next} 重跑 publish 工作流；确认成功后再执行：` +
+        `\n  pnpm gh-release v${next}`,
     );
+    process.exit(1);
   }
-  // The Release itself lives in scripts/github-release.mjs — the same helper
-  // `pnpm gh-release <tag>` runs.
-  if (!process.env.GITHUB_TOKEN) {
+}
+
+// 7. The GitHub Release is independent of npm authentication. By default it
+//    is created only after npm is confirmed; --no-wait leaves it for later.
+if (noWait) {
+  console.log(
+    `${C.yellow}--no-wait：未等待 npm，也未自动创建 GitHub Release。${C.reset}` +
+      `\n  CI 绿色后补建：pnpm gh-release v${next}`,
+  );
+} else if (!process.env.GITHUB_TOKEN) {
+  console.warn(
+    `${C.yellow}未设置 GITHUB_TOKEN — 跳过 GitHub Release 创建。` +
+      `npm registry 已发布 v${next}，稍后可补建：pnpm gh-release v${next}${C.reset}`,
+  );
+} else {
+  step('GitHub Release');
+  const rel = run(
+    process.execPath,
+    [join(ROOT, 'scripts', 'github-release.mjs'), `v${next}`],
+    { allowFailure: true },
+  );
+  if (rel.status !== 0) {
     console.warn(
-      `${C.yellow}未设置 GITHUB_TOKEN — 跳过 GitHub Release 创建。` +
-        `npm registry 已发布 v${next}，稍后可补建：pnpm gh-release v${next}${C.reset}`,
+      `${C.yellow}GitHub Release v${next} 未创建成功（npm registry 已发布该版本），` +
+        `可重试：pnpm gh-release v${next}${C.reset}`,
     );
-  } else {
-    const rel = run(
-      process.execPath,
-      [join(ROOT, 'scripts', 'github-release.mjs'), `v${next}`],
-      { allowFailure: true },
-    );
-    if (rel.status !== 0) {
-      console.warn(
-        `${C.yellow}GitHub Release v${next} 未创建成功（npm registry 已发布该版本），` +
-          `可重试：pnpm gh-release v${next}${C.reset}`,
-      );
-    }
   }
 }
 
 console.log(
-  `\n${C.green}${C.bold}✅ Published v${current} → v${next}${C.reset}` +
-    `\n${C.dim}Tag: v${next} · commit: chore: release v${next} · npm registry` +
-    (skipPush ? '' : ' · GitHub Release') +
-    `\nskills.sh（无需注册/提交）：确认 https://github.com/${ghRepo} 为公开仓库后，` +
-    `用户即可 npx skills add ${ghRepo}${C.reset}`,
+  noWait
+    ? `\n${C.green}${C.bold}✅ 已推送 v${current} → v${next} 的 release tag；npm 结果未等待确认${C.reset}` +
+        `\n${C.dim}工作流：${actionsUrl}${C.reset}`
+    : `\n${C.green}${C.bold}✅ Published v${current} → v${next} via GitHub Actions${C.reset}` +
+        `\n${C.dim}Tag: v${next} · npm registry + provenance 已确认${C.reset}` +
+        `\nskills.sh（无需注册/提交）：确认 https://github.com/${ghRepo} 为公开仓库后，` +
+        `用户即可 npx skills add ${ghRepo}${C.reset}`,
 );

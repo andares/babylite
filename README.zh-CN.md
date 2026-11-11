@@ -161,25 +161,31 @@ grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 本仓库自身开发**只用 pnpm**（`packageManager` 固定，锁文件是 `pnpm-lock.yaml`）；包仍然发布到 npm registry。
 上面的用户安装命令不受此约束。
 
-### 正常发版：tag → GitHub Actions → npm
+### 正常发版：`pnpm release` → tag → GitHub Actions → npm
 
 正常发版使用 [`.github/workflows/publish.yml`](.github/workflows/publish.yml) 与 npm trusted publishing：
 不需要 npm token、发布时不需要 2FA，并自动附带 provenance 证明。tag 约定为 **`vX.Y.Z`**，对应
-`@andares/babylite@X.Y.Z`。
+`@andares/babylite@X.Y.Z`。仓库所有者在默认分支上只需执行一条命令：
 
-1. 在默认分支上，把 `package.json` 与每个 `skills/<name>/SKILL.md` 的 `metadata.version` 设置为同一个
-   `X.Y.Z`，在 `CHANGELOG.md` 顶部加入本版条目，并提交 release commit。
-2. 执行 `pnpm verify`，再执行 `pnpm tag-current`，按 `package.json` 的版本创建 `vX.Y.Z`。
-3. 仓库所有者推送 release commit 与 tag；tag 推送会触发工作流：
+```bash
+pnpm release patch               # 2.0.1 → 2.0.2；minor / major 同理
+```
 
-   ```bash
-   git push origin master --tags
-   ```
+脚本会先做 push 预检与校验，递增 `package.json` 和**每个** `skills/<name>/SKILL.md` 的
+`metadata.version`，在 `CHANGELOG.md` 顶部插入条目，创建 release commit 与 tag，再推送分支和这一个 tag。
+tag 触发 CI：frozen lockfile 安装、资料包校验、tag/版本/默认分支检查、tarball 检查，最后执行
+`npm publish <tarball> --provenance --access public`。脚本默认最多等待十分钟，确认 npm 版本与 provenance
+都已落地后再创建 GitHub Release。
 
-   工作流使用 frozen lockfile 安装、校验资料包，拒绝版本不一致或不在默认分支上的 tag，检查 tarball，
-   最后执行 `npm publish <tarball> --provenance --access public`。
-4. 工作流成功后，用 `pnpm gh-release vX.Y.Z` 创建或补建 GitHub Release（这一步仍使用 `GITHUB_TOKEN`，
-   与 npm 认证无关）。
+```bash
+pnpm release patch --dry-run     # 只打印计划，不改任何东西
+pnpm release patch --prepare-only  # 只做本地 commit + tag，打印推送命令
+pnpm release patch --no-wait     # 推完即返回；不轮询 npm，也不自动建 Release
+```
+
+`--no-push` 会被明确拒绝，因为它过去的本地直发行为绕过了 OIDC。使用 `--no-wait` 后，或 GitHub Release
+创建缺失/失败时，在 CI 绿色后执行 `pnpm gh-release vX.Y.Z` 补建。Release 仍使用 `GITHUB_TOKEN`
+（fine-grained：`Contents: Read and write`；classic：`repo`），与 npm 认证无关。
 
 **一次性的 npm 配置**（仓库所有者执行；需 npm ≥ 11.15 与安全密钥/通行密钥 2FA）：
 
@@ -191,26 +197,19 @@ npm trust github @andares/babylite --repo andares/babylite --file publish.yml --
 信任配置创建后两天内若没有一次成功发布就会过期，所以应在第一次 CI 发版前再配置；过期后在 npmjs.com
 删除并重建即可。
 
-### 原有本地发布脚本（保持不变）
-
-下面原有的 `pnpm release` 流程为兼容性原样保留。它使用执行者本地的 npm 凭据直接发布，**不是**上面的
-正常 CI 发版路径。
+### 其他维护命令
 
 ```bash
 pnpm install                     # 无依赖，仅同步锁文件
 pnpm verify                      # 跨所有 skill 校验链接 / 路径 / 版本
-pnpm release patch               # 递增所有 skill 与包版本 → 发布 → 打 tag → push → Release
-pnpm release patch --dry-run     # 只打印计划
 pnpm fetch-gamedev               # 刷新个人用的上游快照（git-ignored）
-pnpm gh-release v1.0.1           # 给已推送的 tag 补建 GitHub Release
+pnpm gh-release v2.0.1           # 给已推送的 tag 补建 GitHub Release
 pnpm tag-current                 # 仅给当前版本打本地 tag（已存在则跳过）
 ```
 
-一条命令做完：push 预检（`git push --dry-run`，不通就在改动任何文件之前停下）→ 校验 →
-同时递增 `package.json`、**每个** `skills/<name>/SKILL.md` 的 `metadata.version`、`CHANGELOG.md` 条目 →
-commit + tag → `pnpm publish` → push 分支与 tag → 建 GitHub Release（notes 取同一段 `CHANGELOG.md`）。
-Token 必须能写 Release（fine-grained：`Contents: Read and write`；classic：`repo`）。
-`GITHUB_TOKEN` 缺失或 Release 失败时只警告（registry 已发布），事后用 `pnpm gh-release vX.Y.Z` 补建（幂等）。
+GitHub Release notes 取自对应的 `CHANGELOG.md` 小节。`pnpm gh-release` 是幂等的；加 `--update` 可用
+changelog 重写已有 notes。
 
-> ⛔ 推送与发布是仓库所有者专属。agent 可以跑 `pnpm verify`、`pack --dry-run`、`pnpm release --dry-run`，
-> 可以做本地提交 —— 任何改变公开状态的操作都不行。细节与回滚见 `AGENTS.md`。
+> ⛔ 推送与发布是仓库所有者专属。agent 可以跑 `pnpm verify`、`pack --dry-run`、
+> `pnpm release <bump> --dry-run`、`pnpm release <bump> --prepare-only`（只做本地 commit/tag），
+> 任何改变公开状态的操作都不行。细节与回滚见 `AGENTS.md`。

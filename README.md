@@ -175,25 +175,31 @@ This repository uses **pnpm only** for its own development workflow (`packageMan
 `pnpm-lock.yaml`); the package is still published to the npm registry. User-facing install commands above are
 unaffected by that.
 
-### Normal release: tag → GitHub Actions → npm
+### Normal release: `pnpm release` → tag → GitHub Actions → npm
 
 Normal releases use [`.github/workflows/publish.yml`](.github/workflows/publish.yml) and npm trusted publishing:
 no npm token, no publish-time 2FA, and automatic provenance attestations. The tag convention is **`vX.Y.Z`** for
-`@andares/babylite@X.Y.Z`.
+`@andares/babylite@X.Y.Z`. On the default branch, the repository owner runs exactly one command:
 
-1. On the default branch, set the same `X.Y.Z` in `package.json` and every `skills/<name>/SKILL.md`
-   `metadata.version`, prepend the `CHANGELOG.md` section, and commit the release.
-2. Run `pnpm verify`, then `pnpm tag-current` to create `vX.Y.Z` from `package.json`.
-3. The repository owner pushes the release commit and tag; that tag starts the workflow:
+```bash
+pnpm release patch               # 2.0.1 → 2.0.2; minor and major work the same way
+```
 
-   ```bash
-   git push origin master --tags
-   ```
+The script performs the push preflight and verification, bumps `package.json` and **every**
+`skills/<name>/SKILL.md` `metadata.version`, prepends `CHANGELOG.md`, creates the release commit and tag, and pushes
+the branch plus exactly that tag. The tag starts CI, which installs with the frozen lockfile, verifies the bundle,
+checks the tag/version/default branch and tarball, then runs `npm publish <tarball> --provenance --access public`.
+By default the script waits up to ten minutes for both npm and provenance, then creates the GitHub Release.
 
-   The workflow installs with the frozen lockfile, verifies the bundle, rejects a tag/version mismatch or a tag
-   outside the default branch, checks the tarball, and runs `npm publish <tarball> --provenance --access public`.
-4. After the workflow is green, create or repair the GitHub Release with `pnpm gh-release vX.Y.Z` (this still uses
-   `GITHUB_TOKEN`; it is separate from npm authentication).
+```bash
+pnpm release patch --dry-run     # print the plan without changing anything
+pnpm release patch --prepare-only  # local commit + tag only; print the push command
+pnpm release patch --no-wait     # push and return; no npm polling or automatic Release
+```
+
+`--no-push` is rejected on purpose: its former local-publish behavior bypassed OIDC. After `--no-wait`, or after a
+missing/failed Release call, run `pnpm gh-release vX.Y.Z` once CI is green. Creating Releases still uses
+`GITHUB_TOKEN` (fine-grained: `Contents: Read and write`; classic: `repo`), independently of npm authentication.
 
 **One-time npm setup** (repository owner; npm ≥ 11.15 with passkey/security-key 2FA):
 
@@ -205,28 +211,19 @@ npm trust github @andares/babylite --repo andares/babylite --file publish.yml --
 configuration expires if no publish succeeds within two days of being created, so configure it shortly before the
 first CI release. If it expires, delete and recreate it on npmjs.com.
 
-### Existing local release helper (unchanged)
-
-The pre-existing `pnpm release` flow below is intentionally unchanged for compatibility. It publishes locally with
-the caller's npm credentials and is **not** the normal CI release path above.
+### Other maintainer commands
 
 ```bash
 pnpm install                     # no dependencies; keeps the lockfile in sync
 pnpm verify                      # link / path / version checks across every skill
-pnpm release patch               # bump all skills + package, publish, tag, push, Release
-pnpm release patch --dry-run     # print the plan only
 pnpm fetch-gamedev               # refresh the personal snapshot (git-ignored)
-pnpm gh-release v1.0.1           # backfill the GitHub Release for an already-pushed tag
+pnpm gh-release v2.0.1           # backfill the GitHub Release for an already-pushed tag
 pnpm tag-current                 # tag the current version locally (skipped if the tag exists)
 ```
 
-One command does it all: push preflight (`git push --dry-run`, so a push that would fail stops the release before
-anything is changed) → verify → bump `package.json`, **every** `skills/<name>/SKILL.md` `metadata.version`, and
-the `CHANGELOG.md` entry → commit + tag → `pnpm publish` → push branch and tag → create the GitHub Release, whose
-notes are the same `CHANGELOG.md` section. The token must be allowed to write Releases (fine-grained:
-`Contents: Read and write`; classic: `repo`). If `GITHUB_TOKEN` is missing or the Release call fails, the run only
-warns — the registry publish stands — and `pnpm gh-release vX.Y.Z` repairs it afterwards (idempotent).
+GitHub Release notes come from the corresponding `CHANGELOG.md` section. `pnpm gh-release` is idempotent; use
+`--update` to replace existing notes from the changelog.
 
-> ⛔ Pushing and publishing are reserved for the repository owner. Agents may run `pnpm verify`, `pack --dry-run`
-> and `pnpm release --dry-run`, and may commit locally — nothing that changes public state. Details and rollback
-> live in `AGENTS.md`.
+> ⛔ Pushing and publishing are reserved for the repository owner. Agents may run `pnpm verify`, `pack --dry-run`,
+> `pnpm release <bump> --dry-run`, and `pnpm release <bump> --prepare-only` (local commit/tag only) — nothing that
+> changes public state. Details and rollback live in `AGENTS.md`.

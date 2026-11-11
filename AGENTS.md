@@ -11,8 +11,9 @@
 > 3. **GitHub Release**：创建、修改、删除（包括 `pnpm gh-release`）。
 >
 > **agent 可以做的**：`pnpm verify`、`pnpm pack --dry-run`、`pnpm release <bump> --dry-run`、
-> 修改版本号与文档、**本地 `git commit`**、本地打 tag（可选）。做完本地提交后停下，
-> 把"已完成 N 个本地提交 + tag，请推送"报告给人类。
+> `pnpm release <bump> --prepare-only`（只到本地 commit + tag，不推）、修改版本号与文档、
+> **本地 `git commit`**、本地打 tag（可选）。做完本地提交后停下，把"已完成 N 个本地提交 + tag，请推送"
+> 报告给人类。
 >
 > 原因：npm 版本号一旦发布**永久不可复用**，公开包可被任何人下载；远端 push 会立刻改变
 > 所有人都能看到的状态。本仓库已经因为一个 agent 在 `/tmp` 副本里跑 release 脚本，误发了
@@ -80,7 +81,7 @@
 ├── bin/babylite.mjs                  # 安装器 CLI：把 skill 复制进 agent 的 skill 目录
 └── scripts/
     ├── verify-docs.mjs               # 校验：布局、链接、路径、版本、双 README、CHANGELOG
-    ├── publish.mjs                   # 一键发布（递增所有 skill + 包版本 → 提交 + tag → 发布 → push）
+    ├── publish.mjs                   # 一键 CI 发版（递增版本 → commit + tag → 推 tag → 等待 npm）
     ├── github-release.mjs            # 给已推送的 tag 建/补建 GitHub Release（幂等）
     └── tag-current.mjs               # 给当前版本打本地 tag（已存在则跳过）
 skills/gamedev-cheatsheet/scripts/
@@ -100,7 +101,7 @@ skills/gamedev-cheatsheet/scripts/
 | 安装/同步锁文件 | `pnpm install` | `npm install`、`yarn` |
 | 跑脚本 | `pnpm verify` / `pnpm release` / `pnpm tag-current` | `npm run ...` |
 | 打包检查 | `pnpm pack --dry-run --json` | `npm pack` |
-| 发布 | `pnpm publish --no-git-checks` | `npm publish` |
+| 发版 | `pnpm release <bump>`（推 tag，由 CI 发布） | 本地 `pnpm publish` / `npm publish` |
 | 锁文件 | `pnpm-lock.yaml` | `package-lock.json`、`yarn.lock` |
 
 - `package.json` 的 `packageManager` 固定 pnpm 版本；`verify-docs.mjs` 会检查该字段、
@@ -152,6 +153,7 @@ skills/gamedev-cheatsheet/scripts/
     创建或删除远端 tag / GitHub Release（含 `pnpm gh-release`），也不得运行 `pnpm release`、`pnpm publish`、
     `npm publish`、`pnpm unpublish`——包括在临时目录、副本、容器、worktree 里"为了验证"地跑。
     agent 做到**本地 commit** 为止，然后向人类报告并请求推送。
+    例外：`pnpm release <bump> --prepare-only` 只做本地准备，不推也不发布，agent 可以跑。
     **脚本已不自设门**（见文首「发布权」）：没有第二道保险，这条禁令完全依赖纪律执行。
 14. **README 是一对**：`README.md` 是英文（默认，GitHub / npm 展示的那份），`README.zh-CN.md` 是中文版；
     两版章节结构保持一致、改动同步更新，并在文首**互相链接**。`verify-docs.mjs` 会检查。
@@ -227,14 +229,15 @@ pnpm verify          # 等价 node scripts/verify-docs.mjs
 
 ### 发布与分发
 
-> ⛔ 下面这些命令**只能由仓库所有者（人类）执行**。agent 只允许跑 `--dry-run` 形式与 `pnpm verify`。
+> ⛔ 下面这些命令**只能由仓库所有者（人类）执行**。agent 只允许跑 `--dry-run`、`--prepare-only`
+> （后者只到本地 commit + tag）与 `pnpm verify`。
 
-**正常发版（2026-11 起）：tag 是发版意图，CI 是发版执行。**
-在默认分支上让 `package.json`、每个 `skills/<name>/SKILL.md` 的 `metadata.version` 与 `CHANGELOG.md`
-顶部条目同为 `X.Y.Z`，提交 release commit；`pnpm verify` 后执行 `pnpm tag-current` 创建 `vX.Y.Z`，
-再由人类执行 `git push origin master --tags`。tag 触发 `.github/workflows/publish.yml`，由它用 OIDC
-trusted publishing 发布 `@andares/babylite`（**无 token、无发布时 2FA、自动带 provenance**）。
-本地 npm token 不参与正常发版，只留作读取与应急 staging（`npm stage publish`）。
+**正常发版（2026-11 起）：`pnpm release` 准备并推 tag，CI 执行发布。**
+仓库所有者在默认分支执行 `pnpm release <major|minor|patch>`；脚本自动同步 `package.json`、每个
+`skills/<name>/SKILL.md` 的 `metadata.version` 与 `CHANGELOG.md`，commit + tag 后推送分支和该 tag。
+tag 触发 `.github/workflows/publish.yml`，由它用 OIDC trusted publishing 发布 `@andares/babylite`
+（**无 token、无发布时 2FA、自动带 provenance**）。脚本默认等待 npm 版本与 provenance 均已可见，
+再创建 GitHub Release。本地 npm token 不参与正常发版，只留作读取与应急 staging（`npm stage publish`）。
 
 **一次性信任配置**（npm ≥ 11.15 + 通行密钥/安全密钥 2FA）：
 
@@ -253,30 +256,33 @@ npm trust github @andares/babylite --repo andares/babylite --file publish.yml --
 **紧急路径**：CI 不可用时才用本地 staging——`pnpm pack` 后 `npm stage publish <tgz>`
 （需要本地 token + 2FA，再人工审批）；它不产生 provenance，不要用它替代正常发版。
 
-#### 原有本地发布脚本（保留，未修改）
-
-下面 `pnpm release` 是迁移前的直接发布路径，为兼容性原样保留，不是正常 CI 发版路径：
+#### 一键 CI 发版命令与失败处理
 
 ```bash
-pnpm release patch                  # 1.0.1 → 1.0.2（也支持 minor / major）
+pnpm release patch                  # 2.0.1 → 2.0.2（也支持 minor / major）
 pnpm release patch --dry-run        # 只打印计划，不改任何东西（agent 可以跑）
-pnpm release patch --no-push        # 发布到 registry，但不 push、不建 GitHub Release
-pnpm release patch --yes            # 兼容占位：现在不再提问/不检查终端，加不加都一样
-pnpm gh-release v1.0.1              # 给已推送的 tag 补建 GitHub Release（幂等）
-pnpm gh-release v1.0.1 --update     # 重写已存在 Release 的 notes（取自 CHANGELOG.md 对应小节）
+pnpm release patch --prepare-only   # 只到本地 commit + tag，不推、不发布（agent 可以跑）
+pnpm release patch --no-wait        # 推完即返回；不轮询 npm，也不自动建 Release
+pnpm release patch --yes            # 兼容占位：不再提问/检查终端，加不加都一样
+pnpm gh-release v2.0.1              # 给已推送的 tag 补建 GitHub Release（幂等）
+pnpm gh-release v2.0.1 --update     # 重写已存在 Release 的 notes（取自 CHANGELOG.md）
 pnpm tag-current                    # 仅给当前版本打本地 tag（已存在则跳过）
 ```
 
-`scripts/publish.mjs` 的步骤：**push 预检**（`git push --dry-run`，不通就什么都不改）
+`scripts/publish.mjs` 的步骤：**默认分支、重复 tag、npm 版本与 push 预检**
 → 校验（`verify-docs.mjs` + `pnpm pack --dry-run --json` 检查 tarball 内容）
 → 同时递增 `package.json`、**每个** `skills/<name>/SKILL.md` 的 `metadata.version`，并在 `CHANGELOG.md`
 顶部插入本版条目（自上个 tag 以来的提交主题；与 Release notes 同一段范围）→ `chore: release vX.Y.Z` commit
-→ `tag-current.mjs` 打 `vX.Y.Z` → `pnpm publish --no-git-checks`（`prepublishOnly` 会再跑一次校验）
-→ 仅在发布成功后 push 分支与 tag，再调 `scripts/github-release.mjs` 建 GitHub Release
+→ `tag-current.mjs` 打 `vX.Y.Z` → **`git push origin <branch> refs/tags/vX.Y.Z`（发版动作）**
+→ 轮询 npm 确认版本与 provenance → `scripts/github-release.mjs` 建 GitHub Release
 （`GITHUB_TOKEN`，best-effort，失败只警告；notes 取 `CHANGELOG.md` 对应小节）。
 
-预检存在的理由：registry 写入发生在 push 之前，push 失败会把版本停在"npm 有、GitHub 没有"的状态，
-所以拿不到 push 权限、或远端已经领先时，要在改任何东西之前就停下来。
+**本脚本不再执行 `pnpm publish` / `npm publish`。** 旧的 `--no-push` 本地直发语义已移除，传它会直接报错；
+只想准备到本地 tag 用 `--prepare-only`。`--no-wait` 跳过 npm 轮询与自动 Release，CI 绿色后用
+`pnpm gh-release vX.Y.Z` 补建。
+
+预检存在的理由：tag 一旦推上去就会触发公开 CI 发布；非默认分支、tag/版本冲突、push 不通或远端领先
+必须在产生 release commit 之前暴露。默认等待最多 10 分钟；超时会返回非零，且**不会**误报 npm 发布成功。
 
 **Release 缺失怎么补**：`pnpm gh-release vX.Y.Z` 是幂等的——已存在就跳过；tag 不在 `origin` 上则拒绝
 （否则 API 会拿默认分支 HEAD 新建一个 tag，把 Release 指到错提交）。
@@ -288,9 +294,11 @@ pnpm tag-current                    # 仅给当前版本打本地 tag（已存�
 **Token 权限（漏掉就会 403）**：`GITHUB_TOKEN` 必须能**写** Release —— fine-grained token 要
 `Contents: Read and write`（Releases 属于 Contents 权限）；classic token 要 `repo`。
 
-**`git push && pnpm release` 不是流程**：push 本来就在 release 脚本的最后一步。
+**`git push && pnpm release` 不是流程**：分支与 tag 的 push 已经在 release 脚本里。
 
-发布失败回滚：`git tag -d vX.Y.Z && git reset --hard HEAD~1`。
+本地 commit + tag 后、尚未推送时回滚：`git tag -d vX.Y.Z && git reset --hard HEAD~1`。
+tag 已推送后，CI 失败或等待超时**不要**靠重跑 `pnpm release`（那会递增下一版）或删除远端 tag 修复；
+修好原因后从同一 tag 重跑 publish 工作流，已存在版本会被跳过。
 
 **发布前的身份校验（重要）**：`publish.mjs` 在改动任何文件之前会确认 `origin` 存在且与
 `package.json` 的 `repository.url` 指向同一仓库；不匹配就中止。原因是 **npm 版本号一旦发布就不可复用**，
