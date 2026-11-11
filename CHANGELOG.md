@@ -4,6 +4,10 @@ Release history for `@andares/babylite`, newest first. `pnpm release <bump>`
 prepends the section for each release — the commit subjects since the previous
 tag — so this file and the GitHub Release always cover the same range.
 
+## [2.0.2] - 2026-11-12
+
+- feat: route pnpm release through CI
+
 ## [2.0.1] - 2026-11-12
 
 - ci: publish via npm trusted publishing
