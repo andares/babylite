@@ -1,6 +1,6 @@
 {
   "name": "@andares/babylite",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Agent skills for game development: an offline API reference for @babylonjs/lite (Babylon.js Lite, the WebGPU factory-function renderer) plus a distilled game-dev concept cheatsheet (game feel, systems, rendering, performance) that points at the interactive examples upstream.",
   "type": "module",
   "license": "MIT",

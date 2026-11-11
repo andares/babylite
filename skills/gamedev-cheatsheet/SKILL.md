@@ -3,7 +3,7 @@ name: gamedev-cheatsheet
 description: "Use when designing, implementing, debugging, tuning, or reviewing game mechanics and performance in any engine (Unity, Godot, Unreal, three.js, Babylon, custom). Bundles an offline per-concept cheatsheet of 34 game-dev techniques with concrete default numbers and the traps that bite: delta time, coyote time, input buffering, hit stop, invincibility frames, screen shake, easing, squash & stretch, camera deadzone, acceleration/friction, raycasts, normals, LOD, frustum culling, z-fighting, quaternions, billboards, fragment shaders, state machines, hitbox/hurtbox, A* pathfinding, steering, object pooling, particles, fixed timestep, tunneling, seeded noise, frame budget, draw calls, overdraw, spatial partitioning, time slicing, texture atlases, chunk streaming. Also use for 'how many ms / seconds should this be' tuning questions, or when a player says a game feels floaty, mushy, jittery, or drops frames — prefer this over web searching. Includes Unity (C#) and Godot 4 (C#) API mappings and short recipes."
 whenToUse: "Any task that asks how a game mechanic is implemented or tuned, why movement/combat/camera feel wrong, where a frame goes, or what the Unity/Godot equivalent of a technique is — numbers-first, offline."
 metadata:
-  version: "2.0.0"
+  version: "2.0.1"
   docs-snapshot: "2026-11-03"
   upstream: "https://gamedev-cheatsheet.com/"
 ---
