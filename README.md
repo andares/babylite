@@ -1,4 +1,4 @@
-# babylite — agent skills for game development
+# babylite — agent skills for game development & MoonBit
 
 [![skills.sh](https://skills.sh/b/andares/babylite)](https://skills.sh/andares/babylite)
 [![npm](https://img.shields.io/npm/v/@andares/babylite.svg)](https://www.npmjs.com/package/@andares/babylite)
@@ -6,16 +6,17 @@
 
 **English** · [中文](README.zh-CN.md)
 
-A small collection of **agent skills** for people building games. Each skill is a directory with a `SKILL.md`
-entry point plus a `references/` pack that an agent can read offline, grep, and follow hop by hop.
+A small collection of **agent skills** for people building games and MoonBit projects. Each skill is a directory
+with a `SKILL.md` entry point plus a `references/` pack that an agent can read offline, grep, and follow hop by hop.
 
 | Skill | Answers | Ships |
 | --- | --- | --- |
 | [`babylite`](skills/babylite/SKILL.md) | "Which `@babylonjs/lite` API produces this effect, and what are the traps?" | snapshot of all 61 official Babylon Lite doc pages + a 13-topic effect index |
 | [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "How is this game mechanic built, what numbers should it use, why does it feel wrong?" | 40 distilled concept notes (3D, game feel, systems, performance) + Unity/Godot C# mappings + 3 checklists |
+| [`moonbit`](skills/moonbit/SKILL.md) | "How do I write, test, debug, or automate MoonBit 1.0 RC code — and which moon command / manifest field / core API applies?" | 13 distilled topics (language, traits, stdlib, errors, testing, FFI, async, `.mbtx` automation, code-mode parsing, diagnostics, prove) calibrated against moon 0.1.20261207 / moonc v1.0.0-rc2 |
 
 ```bash
-npx @andares/babylite install        # both skills → ~/.agents/skills/<name>
+npx @andares/babylite install        # all skills → ~/.agents/skills/<name>
 npx @andares/babylite list           # what this collection ships
 ```
 
@@ -33,6 +34,14 @@ The concept atlas at <https://gamedev-cheatsheet.com/> collects 39 such concepts
 skill distils them into per-concept notes (**its own wording — the upstream text is not redistributed**, see
 [Copyright](#copyright-and-provenance)) with engine-neutral pseudocode, default values, pitfalls and self-checks.
 
+**`moonbit`** — MoonBit 1.0 RC shipped on 2026-11-26 (1.0 final planned for 2027-02-18), and model memory of
+MoonBit is often 0.x: legacy `moon.mod.json` / `moon.pkg.json` manifests are rejected by RC2, `try?` / `fn!()` /
+`fn()?` are removed, `#derive(Show)` is deprecated for debugging, and a trait `impl` no longer becomes a callable
+method without `extend`. This skill distils the RC2 language, toolchain, manifests, core library, async/FFI,
+testing and diagnostics into offline notes, with a dedicated path for agent automation in `.mbtx` scripts and
+code-mode parsing (JSON patterns, `lexscan`, bitstring patterns). Exact APIs stay with the local toolchain
+(`moon ide doc` + `pkg.generated.mbti`), not a stale signature table.
+
 ## Contents
 
 ```text
@@ -44,22 +53,30 @@ skills/
 │       ├── README.md            # quick-reference rules, provenance
 │       ├── topics/              # hop 2: 13 topics (API tables + minimal examples)
 │       └── raw-doc/             # hop 3: full markdown snapshot of 61 official pages (greppable)
-└── gamedev-cheatsheet/
-    ├── SKILL.md                 # entry: retrieval protocol + trap table + numbers-first rules
-    ├── scripts/
-    │   └── fetch-gamedev.mjs    # fetch a personal upstream snapshot (git-ignored output)
+├── gamedev-cheatsheet/
+│   ├── SKILL.md                 # entry: retrieval protocol + trap table + numbers-first rules
+│   ├── scripts/
+│   │   └── fetch-gamedev.mjs    # fetch a personal upstream snapshot (git-ignored output)
+│   └── references/
+│       ├── INDEX.md             # hop 1: symptom/trigger words → concept file + key numbers
+│       ├── README.md            # provenance, distillation policy, how to refresh
+│       ├── concepts/            # hop 2: 40 one-file notes (defaults, skeleton, pitfalls, self-check)
+│       ├── engines/             # hop 3: Unity / Godot C# equivalents + comparison table
+│       └── checklists/          # hop 3: frame budget, game-feel tuning, performance review
+└── moonbit/
+    ├── SKILL.md                 # entry: retrieval protocol + trap table + MoonBit 1.0 RC baseline
     └── references/
-        ├── INDEX.md             # hop 1: symptom/trigger words → concept file + key numbers
-        ├── README.md            # provenance, distillation policy, how to refresh
-        ├── concepts/            # hop 2: 40 one-file notes (defaults, skeleton, pitfalls, self-check)
-        ├── engines/             # hop 3: Unity / Godot C# equivalents + comparison table
-        └── checklists/          # hop 3: frame budget, game-feel tuning, performance review
+        ├── INDEX.md             # hop 1: task/symptom triggers → topic + key command/fact
+        ├── README.md            # provenance, RC2 baseline, what was verified, how to refresh
+        └── topics/              # hop 2: 13 distilled topics (rules, examples, traps, source URLs)
 bin/babylite.mjs                 # installer CLI (copies skills into an agent's skill directory)
 scripts/                         # verify / release / GitHub Release
 ```
 
 Layer division: **`INDEX.md` answers "which concept or API"**, **`topics/` and `concepts/` answer "how do I write
-it"**, **`raw-doc/` and `checklists/` answer "what are the edge cases and the full option lists"**.
+it"**, **`raw-doc/` or `checklists/` (where shipped) answer "what are the edge cases and the full option lists"**.
+For `moonbit`, hop 3 is the local toolchain instead of a snapshot: `moon ide doc`, `moon explain` and the
+project's `pkg.generated.mbti`.
 
 ## Install
 
@@ -69,7 +86,7 @@ enough — no per-agent installs, no `-a` flag.
 ### Recommended: the shared directory
 
 ```bash
-npx @andares/babylite install            # both skills → ~/.agents/skills/<name>
+npx @andares/babylite install            # all skills → ~/.agents/skills/<name>
 npx @andares/babylite install babylite   # just one skill
 npx @andares/babylite install --project  # → ./.agents/skills/<name> (this project only)
 ```
@@ -97,12 +114,12 @@ checkout, which would end up as a half-broken working tree).
 
 This repository is a **multi-skill** collection: every skill lives at `skills/<name>/SKILL.md`, and the repo root
 deliberately has **no** `SKILL.md` (a root skill shadows every nested one — verified against `skills@1.7.6`, which
-then reports "Found 1 skill"). So the CLI lists both and asks, or takes `--skill`:
+then reports "Found 1 skill"). So the CLI lists all three and asks, or takes `--skill`:
 
 ```bash
-npx skills add andares/babylite --list                 # see both skills
+npx skills add andares/babylite --list                 # see all skills
 npx skills add andares/babylite --skill babylite       # one of them
-npx skills add andares/babylite --all                  # both, every detected agent, no prompts
+npx skills add andares/babylite --all                  # all, every detected agent, no prompts
 npx skills update -g                                   # update later
 npx skills remove -g babylite                          # uninstall one
 ```
@@ -134,6 +151,10 @@ grep -n "thin instance\|大规模实例" skills/babylite/references/INDEX.md
 grep -n "跳跃\|jump\|buffer" skills/gamedev-cheatsheet/references/INDEX.md
 sed -n '1,40p' skills/gamedev-cheatsheet/references/concepts/coyote-time.md
 
+# moonbit: find a topic from a task or a diagnostic
+grep -n "自动化\|snapshot\|E4015" skills/moonbit/references/INDEX.md
+sed -n '1,40p' skills/moonbit/references/topics/04-types-traits.md
+
 # gamedev-cheatsheet: optional personal snapshot of the upstream pages (git-ignored)
 node skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs
 grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
@@ -142,7 +163,8 @@ grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 Inside a project that consumes `babylite`, **the most authoritative signature source is that project's
 `node_modules/@babylonjs/lite/**.d.ts`**, which matches the installed version exactly. That skill aims to be
 "offline and fast", not "authoritative": precedence is `node_modules` source > `raw-doc` snapshot >
-`topics`/`INDEX` > model memory.
+`topics`/`INDEX` > model memory. For `moonbit`, the authoritative signature source is the configured toolchain
+(`moon version --all`, `moon ide doc`) plus the project's `pkg.generated.mbti`; the skill is the offline map.
 
 ## Snapshot freshness
 
@@ -150,6 +172,7 @@ Inside a project that consumes `babylite`, **the most authoritative signature so
 | --- | --- | --- | --- |
 | `babylite` | every page in the left-hand menu of <https://doc.babylonjs.com/lite/> — 61 pages + `_nav-index.md` | 2026-08-29 | each `raw-doc` file keeps `title` / `source` / `section` |
 | `gamedev-cheatsheet` | 39 concept pages of <https://gamedev-cheatsheet.com/> | 2026-12-18 | each note links its source page; verbatim text is not shipped |
+| `moonbit` | MoonBit 1.0 RC2 docs <https://docs.moonbitlang.com/en/latest/> + the 1.0 RC blog, checked against `moon 0.1.20261207` / `moonc v1.0.0-rc2` | 2026-12-18 | each topic lists its source URLs; notes are our own distillation, upstream text is not redistributed |
 
 **Upstream moves faster than these snapshots.** When an API or a number is not found locally, or is suspected to
 have changed, read the upstream site — on conflict the upstream wins. `babylite`'s protocol lists exactly when to
@@ -167,6 +190,12 @@ user asks for the latest docs).
   source page. The skill ships `skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs`, which fetches a
   **personal, git-ignored** copy for offline reading (an installed skill can run its own copy); that copy is
   excluded from the npm package. If the author grants a license, a verbatim snapshot can be shipped later.
+- **`moonbit`**: facts are distilled from the official MoonBit docs (<https://docs.moonbitlang.com/en/latest/>,
+source repository <https://github.com/moonbitlang/moonbit-docs>) and the 1.0 RC blog. In `moonbit-docs`, prose
+added on or after 2024-07-04 is **CC BY-SA 4.0**, code examples are **Apache-2.0**, and earlier prose is
+all-rights-reserved; this repository therefore does **not** redistribute that text — the notes are our own
+wording, and every topic links its sources. Examples were checked against the local 1.0 RC2 toolchain (except
+`moon prove`, which needs Why3/Z3, and FFI ABI tables reproduced from the docs).
 - The curated content of this repository is released under [MIT](LICENSE).
 
 ## Development & release (maintainers)

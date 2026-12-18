@@ -1,4 +1,4 @@
-# babylite — 游戏开发 agent skill 合集
+# babylite — 游戏开发与 MoonBit agent skill 合集
 
 [![skills.sh](https://skills.sh/b/andares/babylite)](https://skills.sh/andares/babylite)
 [![npm](https://img.shields.io/npm/v/@andares/babylite.svg)](https://www.npmjs.com/package/@andares/babylite)
@@ -6,16 +6,17 @@
 
 [English](README.md) · **中文**
 
-面向做游戏的人的一组 **agent skill**。每个 skill 是一个目录：`SKILL.md` 入口 + `references/` 资料包，
+面向做游戏和写 MoonBit 的一组 **agent skill**。每个 skill 是一个目录：`SKILL.md` 入口 + `references/` 资料包，
 agent 可以离线读取、grep，并按"跳数"逐层检索。
 
 | Skill | 回答什么问题 | 装了什么 |
 | --- | --- | --- |
 | [`babylite`](skills/babylite/SKILL.md) | "`@babylonjs/lite` 里哪个 API 能做这个效果？有什么坑？" | 官方 61 页文档快照 + 13 个主题的效果索引 |
 | [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "这个玩法机制怎么写？参数给多少？为什么手感不对？" | 40 个概念的蒸馏笔记（3D / 手感 / 系统 / 性能）+ Unity/Godot C# 对照 + 3 份清单 |
+| [`moonbit`](skills/moonbit/SKILL.md) | "MoonBit 1.0 RC 代码怎么写、怎么测、怎么调、怎么自动化？用哪个 moon 命令 / 清单字段 / core API？" | 13 个主题的蒸馏速查（语言、trait、标准库、错误、测试、FFI、async、`.mbtx` 自动化、code-mode 解析、诊断、prove），按 `moon 0.1.20261207` / `moonc v1.0.0-rc2` 校准 |
 
 ```bash
-npx @andares/babylite install        # 两个 skill → ~/.agents/skills/<name>
+npx @andares/babylite install        # 全部 skill → ~/.agents/skills/<name>
 npx @andares/babylite list           # 看看这个合集装了什么
 ```
 
@@ -33,6 +34,13 @@ npx @andares/babylite list           # 看看这个合集装了什么
 本 skill 把它们蒸馏成**一概念一文件**的笔记（**自撰措辞，不转载原文**，见[版权](#版权与来源)），
 附引擎无关伪代码、默认数值、坑与自检。
 
+**`moonbit`** —— MoonBit 1.0 RC 于 2026-11-26 发布（1.0 正式版计划 2027-02-18），而模型对 MoonBit 的记忆
+常常停留在 0.x：RC2 不再接受旧的 `moon.mod.json` / `moon.pkg.json` 清单，移除了 `try?` / `fn!()` / `fn()?`，
+`#derive(Show)` 做调试已弃用，trait 的 `impl` 也不会自动变成可点调用的方法（要 `extend`）。
+这个 skill 把 RC2 的语言、工具链、清单、标准库、async/FFI、测试与诊断蒸馏成离线笔记，
+并单开一条路径讲 agent 自动化：`.mbtx` 脚本模式与 code-mode 解析（JSON 模式、`lexscan`、位模式）。
+精确 API 仍以本机工具链（`moon ide doc` + `pkg.generated.mbti`）为准，不维护会过期的签名表。
+
 ## 目录结构
 
 ```text
@@ -44,22 +52,29 @@ skills/
 │       ├── README.md            # 速查自身的使用说明与数据来源
 │       ├── topics/              # 第 2 跳：13 个主题（API 表 + 最小示例）
 │       └── raw-doc/             # 第 3 跳：官方 61 页 markdown 快照（可 grep）
-└── gamedev-cheatsheet/
-    ├── SKILL.md                 # 入口：检索协议 + 陷阱表 + 数值优先铁律
-    ├── scripts/
-    │   └── fetch-gamedev.mjs    # 抓上游个人快照（产物 git-ignored）
+├── gamedev-cheatsheet/
+│   ├── SKILL.md                 # 入口：检索协议 + 陷阱表 + 数值优先铁律
+│   ├── scripts/
+│   │   └── fetch-gamedev.mjs    # 抓上游个人快照（产物 git-ignored）
+│   └── references/
+│       ├── INDEX.md             # 第 1 跳：症状/触发词 → 概念文件 + 关键数字
+│       ├── README.md            # 来源、蒸馏策略、刷新方式
+│       ├── concepts/            # 第 2 跳：40 个概念笔记（数值、骨架、坑、自检）
+│       ├── engines/             # 第 3 跳：Unity / Godot C# 对照与例程
+│       └── checklists/          # 第 3 跳：帧预算、手感调参、性能复查
+└── moonbit/
+    ├── SKILL.md                 # 入口：检索协议 + 陷阱表 + MoonBit 1.0 RC 基线
     └── references/
-        ├── INDEX.md             # 第 1 跳：症状/触发词 → 概念文件 + 关键数字
-        ├── README.md            # 来源、蒸馏策略、刷新方式
-        ├── concepts/            # 第 2 跳：40 个概念笔记（数值、骨架、坑、自检）
-        ├── engines/             # 第 3 跳：Unity / Godot C# 对照与例程
-        └── checklists/          # 第 3 跳：帧预算、手感调参、性能复查
+        ├── INDEX.md             # 第 1 跳：任务/症状触发词 → 主题 + 关键命令/事实
+        ├── README.md            # 来源、RC2 基线、验证范围、刷新方式
+        └── topics/              # 第 2 跳：13 个蒸馏主题（规则、示例、坑、源 URL）
 bin/babylite.mjs                 # 安装器 CLI（把 skill 复制进 agent 的 skill 目录）
 scripts/                         # 校验 / 发布 / GitHub Release
 ```
 
 分层原则：**`INDEX.md` 回答"该看哪个概念/API"**，**`topics/` 与 `concepts/` 回答"具体怎么写"**，
-**`raw-doc/` 与 `checklists/` 回答"边界情况与完整清单"**。
+**`raw-doc/` 与 `checklists/`（如有）回答"边界情况与完整清单"**。
+`moonbit` 的第 3 跳不是快照而是本机工具链：`moon ide doc`、`moon explain` 与项目的 `pkg.generated.mbti`。
 
 ## 安装
 
@@ -68,7 +83,7 @@ skill 就是一个目录（`SKILL.md` + `references/`）。装一次到共享目
 ### 推荐：共享目录
 
 ```bash
-npx @andares/babylite install            # 两个 skill → ~/.agents/skills/<name>
+npx @andares/babylite install            # 全部 skill → ~/.agents/skills/<name>
 npx @andares/babylite install babylite   # 只装其中一个
 npx @andares/babylite install --project  # → ./.agents/skills/<name>（仅当前项目）
 ```
@@ -91,7 +106,7 @@ npx @andares/babylite install --project  # → ./.agents/skills/<name>（仅当�
 
 本仓库是**多 skill 合集**：每个 skill 在 `skills/<name>/SKILL.md`，仓库根**故意不放** `SKILL.md`
 （根 skill 会遮蔽所有嵌套 skill —— 已用 `skills@1.7.6` 实测，只会报 "Found 1 skill"）。
-所以 CLI 会列出两个让你选，或者显式 `--skill`：
+所以 CLI 会列出全部三个让你选，或者显式 `--skill`：
 
 ```bash
 npx skills add andares/babylite --list                 # 看有哪些 skill
@@ -126,6 +141,10 @@ grep -n "thin instance\|大规模实例" skills/babylite/references/INDEX.md
 grep -n "跳跃\|jump\|buffer" skills/gamedev-cheatsheet/references/INDEX.md
 sed -n '1,40p' skills/gamedev-cheatsheet/references/concepts/coyote-time.md
 
+# moonbit：从任务/症状或诊断反查主题
+grep -n "自动化\|snapshot\|E4015" skills/moonbit/references/INDEX.md
+sed -n '1,40p' skills/moonbit/references/topics/04-types-traits.md
+
 # gamedev-cheatsheet：可选，抓一份上游页面个人副本（git-ignored，不进包）
 node skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs
 grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
@@ -134,6 +153,8 @@ grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 在消费 `babylite` 的项目里，**最权威的签名来源是该项目的 `node_modules/@babylonjs/lite/**.d.ts`**，
 与安装版本严格一致。这个 skill 追求"离线、快"，不是"权威"：优先级是
 `node_modules` 源码 > `raw-doc` 快照 > `topics`/`INDEX` > 模型记忆。
+`moonbit` 的权威签名来源则是本机工具链（`moon version --all`、`moon ide doc`）与项目的
+`pkg.generated.mbti`；这个 skill 是离线导航图。
 
 ## 快照时效
 
@@ -141,6 +162,7 @@ grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 | --- | --- | --- | --- |
 | `babylite` | <https://doc.babylonjs.com/lite/> 左侧菜单全部页面，61 页 + `_nav-index.md` | 2026-08-29 | 每个 `raw-doc` 文件保留 `title` / `source` / `section` |
 | `gamedev-cheatsheet` | <https://gamedev-cheatsheet.com/> 的 39 个概念页 | 2026-12-18 | 每篇笔记末尾有源页 URL；逐字原文不随包分发 |
+| `moonbit` | MoonBit 1.0 RC2 官方文档 <https://docs.moonbitlang.com/en/latest/> 与 1.0 RC 博客，对照 `moon 0.1.20261207` / `moonc v1.0.0-rc2` 实测 | 2026-12-18 | 每个主题列出来源 URL；自撰蒸馏，不转载上游原文 |
 
 **上游比快照快。** 本地查不到、或怀疑已变更时就去上游读；冲突以上游为准。
 `babylite` 的协议里写明了何时离开快照（本地没有；项目装的版本更新；想确认"现在支不支持"；用户要最新文档）。
@@ -154,6 +176,11 @@ grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
   因此本仓库**不转载**它的文字：笔记是自己的归纳（事实与数字不受版权保护，表达是自撰的），
   每个概念挂源页链接。skill 自带 `skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs`（装好后可直接跑它），抓的是
   **个人使用、git-ignored** 的副本，也不进 npm 包。若作者日后给出授权，才可以把逐字快照纳入分发。
+- **`moonbit`**：事实蒸馏自 MoonBit 官方文档（<https://docs.moonbitlang.com/en/latest/>，源仓库
+  <https://github.com/moonbitlang/moonbit-docs>）与 1.0 RC 博客。`moonbit-docs` 中 2024-07-04 及之后新增的散文为
+  **CC BY-SA 4.0**、代码示例为 **Apache-2.0**、更早的散文保留版权；因此本仓库**不转载**其原文，
+  笔记是自撰表述，每个主题都挂来源链接。示例均在本机 1.0 RC2 工具链实测（例外：需要 Why3/Z3 的
+  `moon prove`，以及按官方 FFI 文档整理的 ABI 表）。
 - 本仓库的整理内容以 [MIT](LICENSE) 发布。
 
 ## 开发与发布（维护者）

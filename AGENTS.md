@@ -26,12 +26,13 @@
 ## 项目是什么
 
 本仓库是一个**开发知识类综合 agent skill 库**：把开发中反复要查的知识——API 速查、机制/数值速查、排错清单与陷阱——
-沉淀成离线、可被 agent 检索的 skill。单一公开仓库承载**多个** skill，可按同一套协议继续新增；当前有两个：
+沉淀成离线、可被 agent 检索的 skill。单一公开仓库承载**多个** skill，可按同一套协议继续新增；当前有三个：
 
 | skill | 解决什么 | 资料形态 |
 | --- | --- | --- |
 | `babylite` | 写/调/迁移 Babylon Lite（`@babylonjs/lite`）代码时，离线查到"用哪个 API、参数怎么传、坑在哪" | 官方 61 页文档快照 + 13 主题效果索引 |
 | `gamedev-cheatsheet` | 游戏机制怎么写、参数给多少、为什么手感/性能不对 | 40 个概念的**自撰**蒸馏笔记 + 3 份清单 |
+| `moonbit` | MoonBit 1.0 RC 代码怎么写/测/调/自动化，用哪个 `moon` 命令、清单字段、core API、诊断修复 | 13 个主题的**自撰**蒸馏笔记（语言 / 类型 trait / 标准库 / 错误 / 测试 / FFI / async / `.mbtx` / code-mode / 诊断 / prove），按 `moon 0.1.20261207` + `moonc v1.0.0-rc2` 校准 |
 
 - 仓库形态：每个 skill 一个独立主题目录 `skills/<name>/`（`SKILL.md` 入口 + `references/` 知识层）。
   新增 skill **不需要**改安装器 / 校验 / 发布脚本（它们都遍历 `skills/*/SKILL.md`），按[新增一个 skill](#新增一个-skill)
@@ -50,7 +51,7 @@
   （如 Claude Code 的 `~/.claude/skills/`）；注意它的 `universal` **全局**路径是 `~/.config/agents/skills/`，
   不在这套约定上。
 - 目标使用者：在被开发项目中写代码的 agent（不是本仓库的开发工具）。
-- 不提供：`@babylonjs/lite` 的源码、可运行示例工程、上游站点的逐字原文。本仓库**只有文档 + 一个安装器**。
+- 不提供：`@babylonjs/lite` / MoonBit 的源码、可运行示例工程、上游站点的逐字原文。本仓库**只有文档 + 一个安装器**。
 
 `babylite`：Babylon Lite 是 Babylon.js 的 WebGPU 原生渲染器，API 形态是**工厂函数 + 纯数据实体**，
 与 `@babylonjs/core` 的类式 API 完全不同——这正是需要一个专门速查 skill 的原因。
@@ -58,6 +59,12 @@
 `gamedev-cheatsheet`：每个机制用数字说话（土狼时间 0.10–0.15 s、命中冻结 50–100 ms、一帧 16.67 ms）。
 概念出处是 Nicolas Zullo 的 <https://gamedev-cheatsheet.com/>（**无开放许可**），本仓库只做蒸馏，
 不转载原文——这是约定 15，不是建议。
+
+`moonbit`：MoonBit 1.0 RC（2026-11-26 发布，1.0 正式版计划 2027-02-18）的工具链与语言速查，
+重点纠正 0.x 模型记忆：RC2 拒绝旧 `moon.mod.json` / `moon.pkg.json` 清单（用 `moon fmt` 迁移）、
+移除 `try?` / `fn!()` / `fn()?`、`#derive(Show)` 调试弃用（改 `Debug`）、trait `impl` 需 `extend` 才能点调用。
+官方文档 `moonbit-docs` 的散文（2024-07-04 起）是 CC BY-SA 4.0、代码示例是 Apache-2.0，所以本仓库同样
+**只做自撰蒸馏 + 链接来源**，不转载原文；`moon prove` 示例因环境缺 Why3/Z3 未本机实测（在主题里标注）。
 
 ## 目录结构
 
@@ -72,14 +79,20 @@
 │   │       ├── README.md             # 速查自身的使用说明、铁律、数据来源
 │   │       ├── topics/               # 第 2 跳：13 个主题（API 范围表 + 最小示例 + 源页清单）
 │   │       └── raw-doc/              # 第 3 跳：官方 61 页 markdown 快照（可 grep）+ _nav-index.md
-│   └── gamedev-cheatsheet/
-│       ├── SKILL.md                  # skill 入口（检索协议 + 陷阱表 + 数值优先铁律）
+│   ├── gamedev-cheatsheet/
+│   │   ├── SKILL.md                  # skill 入口（检索协议 + 陷阱表 + 数值优先铁律）
+│   │   └── references/
+│   │       ├── INDEX.md              # 第 1 跳：症状/触发词 → 概念文件 + 关键数字 + 源页
+│   │       ├── README.md             # 来源、蒸馏策略、版权说明、刷新方式
+│   │       ├── concepts/             # 第 2 跳：40 个概念笔记（<slug>.md，无编号；数值区间 / 骨架 / 坑 / 自检）
+│   │       ├── engines/              # 第 3 跳：Unity / Godot C# 对照表与例程（示例，未编译验证）
+│   │       └── checklists/           # 第 3 跳：帧预算、手感调参、性能复查
+│   └── moonbit/
+│       ├── SKILL.md                  # skill 入口（铁律 + 检索协议 + 高频陷阱 + 开发闭环）
 │       └── references/
-│           ├── INDEX.md              # 第 1 跳：症状/触发词 → 概念文件 + 关键数字 + 源页
-│           ├── README.md             # 来源、蒸馏策略、版权说明、刷新方式
-│           ├── concepts/             # 第 2 跳：40 个概念笔记（<slug>.md，无编号；数值区间 / 骨架 / 坑 / 自检）
-│           ├── engines/              # 第 3 跳：Unity / Godot C# 对照表与例程（示例，未编译验证）
-│           └── checklists/           # 第 3 跳：帧预算、手感调参、性能复查
+│           ├── INDEX.md              # 第 1 跳：任务/症状触发词 → 主题 + 关键命令/事实 + 来源 URL
+│           ├── README.md             # 来源、RC2 基线、验证范围、刷新方式
+│           └── topics/               # 第 2 跳：13 个主题（规则表 + 最小示例 + 坑 + 来源 URL）
 ├── AGENTS.md                         # 本文件：项目说明与维护流程
 ├── README.md                         # 面向人的介绍（**英文，默认展示的那一份**，见约定 14）
 ├── README.zh-CN.md                   # 同一份说明的中文版
@@ -99,7 +112,8 @@ skills/gamedev-cheatsheet/scripts/
 
 每个 skill 内部的分层含义相同：
 **`INDEX.md` 是第 1 跳（"该看哪个"）**，**`topics/` 或 `concepts/` 是第 2 跳（"怎么写"）**，
-**`raw-doc/` 或 `checklists/` 是第 3 跳（"边界与完整清单"）**。
+**`raw-doc/` 或 `checklists/` 是第 3 跳（"边界与完整清单"）**；`moonbit` 的第 3 跳是本机工具链
+（`moon ide doc` / `moon explain` / `pkg.generated.mbti`），因为它没有可随包分发的原始文档快照。
 
 ## 包管理器：只用 pnpm
 
@@ -214,6 +228,21 @@ agent 被加载某个 skill 后，按它的 `SKILL.md` 检索协议走：
 7. 推送到公开 GitHub 后（人类操作），skills.sh 会索引 `skills/<name>/SKILL.md`，用户即可
    `npx skills add andares/babylite --skill <name>` 安装；npm 渠道需发版后
    `npx @andares/babylite install <name>` 才会带上新 skill。
+
+### 刷新 `moonbit`（工具链 / 官方文档变更时）
+
+1. 在 `/tmp` 安装与目标版本一致的工具链（不要动 `~/.moon`）：
+   `HOME=/tmp/moonbit-home MOON_HOME=/tmp/moon-home bash -c 'curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash'`，
+   然后 `/tmp/moon-home/bin/moon version --all` 确认 `moon` / `moonc` 版本；官方文档源在
+   <https://github.com/moonbitlang/moonbit-docs>（`next/` 为当前文档）。
+2. 在 `/tmp` 建最小模块/`.mbtx` 脚本，重跑 `skills/moonbit/references/topics/` 中的示例与关键 API
+   （`moon check` / `moon test --update` / `moon run` / `moonx`），用 `moon ide doc` 核对接口名；
+   涉及实验性 `core/async` 的以 `moon ide doc '@async'` 为准。
+3. 按变化更新主题、`INDEX.md`、`SKILL.md` 的铁律/陷阱/命令；把 `SKILL.md` 的 `metadata.docs-snapshot`
+   改为日期并在 `skills/moonbit/references/README.md` 写出该日期（`verify-docs.mjs` 会检查）；
+   在 README 里同步版本基线（如 `moon 0.1.20261207` / `moonc v1.0.0-rc2`）。
+4. 不要转载官方文档原文（散文 CC BY-SA 4.0）；新增事实必须能在官方文档或本机工具链实测中找到依据。
+5. 跑 `pnpm verify`，全绿才算完成。
 
 ### 刷新 `babylite`（上游文档变更时）
 
@@ -393,7 +422,7 @@ skills.sh 注意点：
 ### 本地安装与更新（走标准 CLI，不要自写脚本）
 
 ```bash
-npx skills add andares/babylite -g --all        # 全局：两个 skill → ~/.agents/skills/*，
+npx skills add andares/babylite -g --all        # 全局：全部 skill → ~/.agents/skills/*，
                                                # 并给探测到的 agent（含 Claude Code）铺相对软链
 npx skills add andares/babylite -g --skill babylite   # 只装一个
 npx skills list -g                             # 核对已装
