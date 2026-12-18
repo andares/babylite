@@ -1,7 +1,7 @@
 # 帧预算清单（Frame Budget Checklist）
 
 用于回答"为什么掉帧 / 16.67 ms 花在哪 / 改完怎么验收"。概念细节见
-[../concepts/28-frame-budget.md](../concepts/28-frame-budget.md)。
+[frame-budget](../concepts/frame-budget.md)。
 
 ## 1. 先把预算写下来
 
@@ -28,13 +28,13 @@
 
 排查顺序（从最常见到最不常见）：
 
-1. **透明过度绘制** → [31](../concepts/31-overdraw.md)：开过度绘制视图看层数。
-2. **绘制调用过多** → [29](../concepts/29-draw-calls.md)：看批次/实例化/材质切换。
-3. **碰撞成对检测** → [30](../concepts/30-spatial-partitioning.md)：候选对数量。
-4. **AI 同帧决策** → [32](../concepts/32-time-slicing.md)：决策耗时是否尖峰。
-5. **远处高模** → [03](../concepts/03-level-of-detail.md)：面数与投影尺寸。
-6. **加载/激活** → [34](../concepts/34-chunk-streaming.md)：主线程激活配额。
-7. **GC**：对象创建/销毁频次 → [19](../concepts/19-object-pooling.md)。
+1. **透明过度绘制** → [overdraw](../concepts/overdraw.md)：开过度绘制视图看层数。
+2. **绘制调用过多** → [draw-calls](../concepts/draw-calls.md)：看批次/实例化/材质切换。
+3. **碰撞成对检测** → [spatial-partitioning](../concepts/spatial-partitioning.md)：候选对数量。
+4. **AI 同帧决策** → [time-slicing](../concepts/time-slicing.md)：决策耗时是否尖峰。
+5. **远处高模** → [level-of-detail](../concepts/level-of-detail.md)：面数与投影尺寸。
+6. **加载/激活** → [chunk-streaming](../concepts/chunk-streaming.md)：主线程激活配额。
+7. **GC**：对象创建/销毁频次 → [object-pooling](../concepts/object-pooling.md)。
 
 ## 4. 验收
 

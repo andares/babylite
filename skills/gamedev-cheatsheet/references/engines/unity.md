@@ -6,8 +6,8 @@
 
 ## 1. 移动 + 重力 + 土狼时间 + 输入缓冲
 
-一个脚本把 [16](../concepts/16-acceleration-and-friction.md)、[10](../concepts/10-coyote-time.md)、
-[15](../concepts/15-input-buffering.md) 串起来；`CharacterController` 不参与物理模拟，所以要自己积竖直速度。
+一个脚本把 [acceleration-and-friction](../concepts/acceleration-and-friction.md)、[coyote-time](../concepts/coyote-time.md)、
+[input-buffering](../concepts/input-buffering.md) 串起来；`CharacterController` 不参与物理模拟，所以要自己积竖直速度。
 
 ```csharp
 using UnityEngine;
@@ -241,12 +241,18 @@ if (Physics.SphereCast(prevPos, radius, dir, out var hit, distance, mask))
 
 | 概念 | Unity 做法 |
 | --- | --- |
-| [03 LOD](../concepts/03-level-of-detail.md) | `LODGroup` + 三档 `LOD`，按屏幕占比自动换；被隐藏档位的动画要停 |
-| [04 视锥剔除](../concepts/04-frustum-culling.md) | 内置；自定义批处理时用 `GeometryUtility.CalculateFrustumPlanes` 手动测 |
-| [08 Z-fighting](../concepts/08-z-fighting.md) | `Camera.nearClipPlane ≈ 0.1`；ShaderLab 用 `Offset -1, -4` |
-| [22 A*](../concepts/22-pathfinding.md) | `NavMeshAgent.SetDestination` + `NavMesh.SamplePosition`；自制网格才手写 A* |
-| [23 粒子](../concepts/23-particle-system.md) | `ParticleSystem.MainModule`（`maxParticles`）、`Emit(count)` |
-| [24 固定步长](../concepts/24-fixed-timestep.md) | 物理写 `FixedUpdate` + `Time.fixedDeltaTime`；`Rigidbody.interpolation = Interpolate` |
-| [29 绘制调用](../concepts/29-draw-calls.md) | `Graphics.DrawMeshInstanced` / `MaterialPropertyBlock` / `StaticBatchingUtility.Combine` |
-| [33 图集](../concepts/33-texture-atlas.md) | Sprite Atlas 资产；运行时可 `SpriteAtlasManager.atlasRequested` |
-| [34 流式加载](../concepts/34-chunk-streaming.md) | `SceneManager.LoadSceneAsync(..., LoadSceneMode.Additive)` 或 Addressables |
+| [LOD](../concepts/level-of-detail.md) | `LODGroup` + 三档 `LOD`，按屏幕占比自动换；被隐藏档位的动画要停 |
+| [视锥剔除](../concepts/frustum-culling.md) | 内置；自定义批处理时用 `GeometryUtility.CalculateFrustumPlanes` 手动测 |
+| [Z-fighting](../concepts/z-fighting.md) | `Camera.nearClipPlane ≈ 0.1`；ShaderLab 用 `Offset -1, -4` |
+| [A*](../concepts/pathfinding.md) | `NavMeshAgent.SetDestination` + `NavMesh.SamplePosition`；自制网格才手写 A* |
+| [粒子](../concepts/particle-system.md) | `ParticleSystem.MainModule`（`maxParticles`）、`Emit(count)` |
+| [固定步长](../concepts/fixed-timestep.md) | 物理写 `FixedUpdate` + `Time.fixedDeltaTime`；`Rigidbody.interpolation = Interpolate` |
+| [绘制调用](../concepts/draw-calls.md) | `Graphics.DrawMeshInstanced` / `MaterialPropertyBlock` / `StaticBatchingUtility.Combine` |
+| [图集](../concepts/texture-atlas.md) | Sprite Atlas 资产；运行时可 `SpriteAtlasManager.atlasRequested` |
+| [UV 映射](../concepts/uv-mapping.md) | 在 DCC 展开；`Mesh.uv` / `Mesh.SetUVs(...)` |
+| [纹理过滤](../concepts/texture-filtering.md) | `TextureImporter.filterMode = FilterMode.Point/Bilinear/Trilinear`；像素画用 Point + 关 mipmap |
+| [Mipmap](../concepts/mipmaps.md) | `TextureImporter.mipmapEnabled`、`anisoLevel` 与 `QualitySettings.anisotropicFiltering` |
+| [精灵表动画](../concepts/sprite-sheet-animation.md) | `SpriteRenderer.sprite` 切帧（`Sprite.Create` 取贴图子区域）或 Animator / AnimationClip |
+| [法线贴图](../concepts/normal-map.md) | `TextureImporter.textureType = TextureImporterType.NormalMap`；Shader 里用 `UnpackNormal` |
+| [PBR 贴图](../concepts/pbr-maps.md) | URP / HDRP Lit：`_BaseMap`、`_BumpMap`、`_MetallicGlossMap`；Standard：`_MainTex`、`_Metallic`、`_Glossiness` |
+| [流式加载](../concepts/chunk-streaming.md) | `SceneManager.LoadSceneAsync(..., LoadSceneMode.Additive)` 或 Addressables |

@@ -25,16 +25,25 @@
 
 ## 项目是什么
 
-本仓库是**一组 agent skill 的合集**，当前有两个：
+本仓库是一个**开发知识类综合 agent skill 库**：把开发中反复要查的知识——API 速查、机制/数值速查、排错清单与陷阱——
+沉淀成离线、可被 agent 检索的 skill。单一公开仓库承载**多个** skill，可按同一套协议继续新增；当前有两个：
 
 | skill | 解决什么 | 资料形态 |
 | --- | --- | --- |
 | `babylite` | 写/调/迁移 Babylon Lite（`@babylonjs/lite`）代码时，离线查到"用哪个 API、参数怎么传、坑在哪" | 官方 61 页文档快照 + 13 主题效果索引 |
-| `gamedev-cheatsheet` | 游戏机制怎么写、参数给多少、为什么手感/性能不对 | 34 个概念的**自撰**蒸馏笔记 + 3 份清单 |
+| `gamedev-cheatsheet` | 游戏机制怎么写、参数给多少、为什么手感/性能不对 | 40 个概念的**自撰**蒸馏笔记 + 3 份清单 |
 
+- 仓库形态：每个 skill 一个独立主题目录 `skills/<name>/`（`SKILL.md` 入口 + `references/` 知识层）。
+  新增 skill **不需要**改安装器 / 校验 / 发布脚本（它们都遍历 `skills/*/SKILL.md`），按[新增一个 skill](#新增一个-skill)
+  补齐 `skills/<name>/`、`package.json` 的 `files` 白名单、双 README 与本文件表格即可。
 - 交付形态：`skills/<name>/SKILL.md` + `skills/<name>/references/`，仓库根**没有** `SKILL.md`（原因见约定 1）。
-- 分发渠道：**公开 GitHub 仓库**（skills.sh 直接索引，`npx skills add andares/babylite --skill <name>`）
-  与 **npm 包 `@andares/babylite`**（含安装器 CLI，`npx @andares/babylite install [<skill>]`）。
+- 分发渠道：
+  - **公开 GitHub 仓库 → skills.sh**：skills.sh 自动索引公开仓库里所有 `skills/<name>/SKILL.md`，
+    用户用 `npx skills add andares/babylite --skill <name>`（或 `--all`）安装；
+  - **npm 包 `@andares/babylite`**（含安装器 CLI，`npx @andares/babylite install [<skill>]`）。
+- **被 skills.sh 发现 / 被 `npx skills` 安装的前提**：仓库公开；每个 skill 有 `skills/<name>/SKILL.md`；
+  frontmatter `name` 为 kebab-case 且等于目录名；`description` 前 200 字符内有触发词；仓库根**没有** `SKILL.md`
+  （约定 1）；`package.json` 的 `files` 覆盖该 skill 的实际文件（约定 10）。
 - **共享目录事实（别再搞错）**：`~/.agents/skills/`（全局）与 `.agents/skills/`（项目级）是生态正在收敛的
   共享 skill 目录，**Pi 与 DSH 都读它**。所以推荐装一次到 `~/.agents/skills/`；不需要按 agent 分别安装，
   也不需要写 `-a`（`skills` CLI 默认自动探测已装 agent）。该 CLI 只对**不在**此约定里的 agent 才需要用到
@@ -68,7 +77,7 @@
 │       └── references/
 │           ├── INDEX.md              # 第 1 跳：症状/触发词 → 概念文件 + 关键数字 + 源页
 │           ├── README.md             # 来源、蒸馏策略、版权说明、刷新方式
-│           ├── concepts/             # 第 2 跳：34 个概念笔记（数值区间 / 骨架 / 坑 / 自检）
+│           ├── concepts/             # 第 2 跳：40 个概念笔记（<slug>.md，无编号；数值区间 / 骨架 / 坑 / 自检）
 │           ├── engines/              # 第 3 跳：Unity / Godot C# 对照表与例程（示例，未编译验证）
 │           └── checklists/           # 第 3 跳：帧预算、手感调参、性能复查
 ├── AGENTS.md                         # 本文件：项目说明与维护流程
@@ -85,7 +94,7 @@
     ├── github-release.mjs            # 给已推送的 tag 建/补建 GitHub Release（幂等）
     └── tag-current.mjs               # 给当前版本打本地 tag（已存在则跳过）
 skills/gamedev-cheatsheet/scripts/
-└── fetch-gamedev.mjs                 # 随 skill 分发：抓上游概念页到本地快照（产物 git-ignored，不进包）
+└── fetch-gamedev.mjs                 # 随 skill 分发：抓上游概念页到本地快照（<slug>.md；产物 git-ignored，不进包）
 ```
 
 每个 skill 内部的分层含义相同：
@@ -169,6 +178,10 @@ skills/gamedev-cheatsheet/scripts/
 17. **`CHANGELOG.md` 顶部版本 = `package.json` 版本**：每个 release 由 `publish.mjs` 在顶部插入一节
     （自上个 tag 以来的提交主题，与 GitHub Release 同一段范围），不要手改历史条目；
     `verify-docs.mjs` 会对照两处版本，因此 `prepublishOnly` 能把"漏写条目"的发布拦下来。
+18. **`gamedev-cheatsheet` 的概念身份是 slug，不是编号**：上游会重排概念序号，所以本地蒸馏层
+    （`references/concepts/<slug>.md` 文件名、标题、`INDEX.md` 链接与一切交叉引用）**一律不带编号**；
+    slug 与上游概念 URL 路径一致。raw-doc 快照 frontmatter 里的 `number` 只是上游当前序号（展示用），
+    更新时忽略编号变化。`verify-docs.mjs` 会拦带数字前缀的概念文件名。
 
 ## 作为使用方（在被开发项目中）
 
@@ -178,7 +191,7 @@ agent 被加载某个 skill 后，按它的 `SKILL.md` 检索协议走：
   项目内 `node_modules/@babylonjs/lite/**.d.ts`。核心提醒：**先在本 skill 内查，不要先联网**；
   只有本地快照确实没有、或怀疑已随版本变更时，才去官方最新文档 <https://doc.babylonjs.com/lite/>；
   Lite 用工厂函数，不要写 `@babylonjs/core` 的类式代码。
-- `gamedev-cheatsheet`：`references/INDEX.md` → `references/concepts/NN-*.md` → `references/checklists/*.md` →
+- `gamedev-cheatsheet`：`references/INDEX.md` → `references/concepts/<slug>.md` → `references/checklists/*.md` →
   （可选的本地快照）→ <https://gamedev-cheatsheet.com/>。核心提醒：**用数字回答**，引擎无关；
   视觉表现与碰撞判定分离。
 
@@ -186,11 +199,21 @@ agent 被加载某个 skill 后，按它的 `SKILL.md` 检索协议走：
 
 ### 新增一个 skill
 
-1. 建 `skills/<kebab-name>/SKILL.md`（frontmatter 的 `name` 必须等于目录名）与 `references/INDEX.md`。
+1. 建 `skills/<kebab-name>/SKILL.md`（frontmatter `name` 必须等于目录名，`description` 面向触发匹配、
+   前 200 字符内出现最关键触发词，`metadata.version` 与 `package.json` 版本一致）与 `references/INDEX.md`
+   （以及 `references/README.md`、按需的 `topics/` / `concepts/` / `checklists/` 等子目录）。
 2. `SKILL.md` 里必须出现 `references/INDEX.md`，并写清"触发 → 跳数 → 何时停"。
-3. 不需要改 `verify-docs.mjs` / `bin/babylite.mjs` / `publish.mjs`：它们都遍历 `skills/*/SKILL.md`。
-4. 同步 README（两版）的 skill 表格与目录结构。
-5. 跑 `pnpm verify`。
+3. 把该 skill 的全部文件/子目录加进 `package.json` 的 `files` 白名单（白名单逐项列出，漏掉子目录就装不出完整 skill；
+   `verify-docs.mjs` 会拦）。
+4. 同步双 README（`README.md` / `README.zh-CN.md`）的 skill 表格与目录结构；在本文件「项目是什么」的
+   skill 表格与「目录结构」里登记。
+5. 不需要改 `verify-docs.mjs` / `bin/babylite.mjs` / `publish.mjs`：它们都遍历 `skills/*/SKILL.md`，
+   新 skill 自动被校验、安装器识别、发版脚本管理。
+6. 跑 `pnpm verify` 全绿；本地验证安装器：`node bin/babylite.mjs list` 与
+   `node bin/babylite.mjs install <name> --to /tmp/<name>-test`。
+7. 推送到公开 GitHub 后（人类操作），skills.sh 会索引 `skills/<name>/SKILL.md`，用户即可
+   `npx skills add andares/babylite --skill <name>` 安装；npm 渠道需发版后
+   `npx @andares/babylite install <name>` 才会带上新 skill。
 
 ### 刷新 `babylite`（上游文档变更时）
 
@@ -203,15 +226,63 @@ agent 被加载某个 skill 后，按它的 `SKILL.md` 检索协议走：
    `skills/babylite/references/README.md` 的抓取时间与页数、本文件（如有变化）。
 5. 跑 `pnpm verify`，全绿才算完成。
 
-### 刷新 `gamedev-cheatsheet`（上游概念变更时）
+### `gamedev-cheatsheet`：抓取、重建与更新
 
-1. 抓一份本地快照用于比对：`pnpm fetch-gamedev`（脚本在 `skills/gamedev-cheatsheet/scripts/`，随 skill 分发；
-   输出到 `skills/gamedev-cheatsheet/references/raw-doc/`，**git-ignored**）；用 `pnpm fetch-gamedev --check` 判断是否过期。
-2. **不要**把快照内容贴进仓库：按约定 15，只更新自己的蒸馏笔记 `references/concepts/NN-*.md`
-   与 `references/INDEX.md` 的触发词/数字；每个概念保持"源页 URL"。
-3. 新增概念时沿用 `NN-slug.md` 命名，并在 `INDEX.md` 的对应分类里加一行。
-4. 更新 `SKILL.md` 的 `metadata.docs-snapshot` 与 `references/README.md` 的日期。
-5. 跑 `pnpm verify`。
+**数据流向**：上游站点 → `scripts/fetch-gamedev.mjs` → `references/raw-doc/`（本地快照，git-ignored / 不进 npm 包）
+→ 自撰蒸馏 → `references/concepts/<slug>.md` + `INDEX.md` + `SKILL.md`（入库）。raw-doc 只是可重建的本地缓存，
+不是仓库的源数据。
+
+#### 抓取与重建（raw-doc 丢失 / 库迁出）
+
+- 一条命令重建：`pnpm fetch-gamedev`（= `node skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs`）。
+  从 <https://gamedev-cheatsheet.com/> 首页动态发现全部概念卡片（不依赖旧快照；上游新增概念无需改脚本），
+  抓取每个概念页写到 `references/raw-doc/<slug>.md` + `_nav-index.md`；同时清掉本地已不存在的旧快照文件。
+  产物 git-ignored、不进 npm 包（约定 15，`verify-docs.mjs` 检查）。
+- 选项：`--check`（只比对不写，逐条列出 `missing` / `changed` / `extra` 并以退出码 1 表示有差异）、
+  `--dir <dir>`（写到别的目录）、`--delay <ms>`（页间延迟，默认 150）、`--quiet`。
+- 抓取器无第三方依赖（Node 18+ `fetch`），用正则解析站点静态 HTML。上游改版时的修复点：
+  - 首页卡片：`<article class="card" data-slug data-category>`，含 `<span class="card__num">` 与
+    `<h3 class="card__title">`；`readHome()` 取不到卡片会报 `no concept cards found on the home page — markup changed?`。
+  - 概念页必填：`<h1>` 标题、`p.card__text` 摘要、`code.prompt__code` prompt——缺任一报
+    `unexpected page shape (title=… summary=… prompt=…)` 并退出，不会写半页。
+  - 可选区：`p.hero__kicker`（section 名）、`p.card__tagline`、`div.concept-guide` 里的 `<section>`
+    （`<h2>` + `<pre><code>` + 段落/链接）、相关概念链接 `a[href="/concepts/<slug>/"] > strong + span`。
+  - 盲区：脚本只抓首页卡片里的概念；sitemap（<https://gamedev-cheatsheet.com/sitemap.xml>）里存在但首页
+    没有卡片的页面不会进快照——怀疑漏页时拿 sitemap 交叉核对。
+- 快照格式：文件名 `<slug>.md`（slug = 上游 URL 路径，无编号）；frontmatter 保留
+  `title` / `source` / `section` / `number`（上游当前序号，仅展示）/ `fetched`（抓取日期）；`_nav-index.md` 是菜单索引。
+  不要手改快照正文（只能整份重抓）。
+
+#### 蒸馏规范（重建 `concepts/`、`INDEX.md` 时照此写）
+
+- **身份只用 slug，不用编号**（约定 18）：文件名 `references/concepts/<slug>.md`，slug 与上游 URL 路径一致；
+  编号不进入文件名、标题、链接文字或交叉引用（上游会重排）。`INDEX.md` 的概念链接指向 `concepts/<slug>.md`，链接文字用 slug。
+- 每个概念一文件，固定结构：`# 中文名（English Name）` → `> 源页（含可视化示例）：<上游 URL>` →
+  `要解决什么` → `参数起点`（表：项 / 起点 / 说明）→ `实现骨架`（引擎无关伪代码）→ `坑` → `自检` → `相关概念`。
+- `INDEX.md` 分 4 类（3D & 渲染 / Game feel / Systems / Performance），每概念一行：
+  症状/触发词（中·英）→ 概念链接指向 `concepts/<slug>.md`（文字用 slug）→ 关键数字一句话 → 源页 URL。
+- 约定 15 红线：**蒸馏只用自己的措辞**，不得抄 raw-doc 的句子或 prompt 原文；数值/事实可用；每篇保留源页 URL。
+- 新增或更新概念后同步：`SKILL.md` 的 `metadata.docs-snapshot`（改成抓取日期）与 `references/README.md` 的
+  日期/概念数；必要时更新 `SKILL.md` frontmatter `description` 的概念关键词、`engines/compare.md`（及
+  `unity.md` / `godot.md`）、`checklists/`，以及全仓库写死的概念计数（`SKILL.md`、两版 README、本文件）。
+  `verify-docs.mjs` 会检查 `docs-snapshot` 日期必须出现在 `references/README.md` 里。
+
+#### 更新流程（口令：`更新gamedev cheatsheet`）
+
+当崔总说「更新gamedev cheatsheet」/「更新 gamedev cheatsheet」时，按这个固定流程执行（不要反问，直接做）：
+
+1. 备份旧快照（若有）：`cp -a skills/gamedev-cheatsheet/references/raw-doc /tmp/raw-doc.prev`。
+2. 比对与重新抓取：`pnpm fetch-gamedev --check` 看 `missing` / `changed` / `extra`；再 `pnpm fetch-gamedev`
+   覆盖抓取（会清理多余旧文件）；有旧快照时 `diff -ru /tmp/raw-doc.prev skills/gamedev-cheatsheet/references/raw-doc`
+   看具体文字变化。
+3. 按 slug 对齐（不看编号）分类处理：
+   - 新增概念（raw 有、`concepts/<slug>.md` 无）→ 按上面的蒸馏规范新写一篇，并在 `INDEX.md` 对应分类加一行；
+   - 变化概念 → 用新快照核对自己写过的数字/骨架/坑/自检，只改被上游改动或过期的部分；
+   - 消失概念（`extra`）→ 确认上游下架后在 `concepts/`、`INDEX.md`、engines/checklists 交叉引用中同步清理；
+   - 编号/排序变化 → 忽略（本地无编号）。
+4. 同步文档与元数据（见上节），并同步所有写死的概念计数。
+5. 跑 `pnpm verify` 全绿，抽查改动链接。
+6. 本地 `git commit`（不 push；发布权归崔总），向崔总汇报改了哪些概念。
 
 ### 校验
 
@@ -223,7 +294,7 @@ pnpm verify          # 等价 node scripts/verify-docs.mjs
 名称与目录名一致、`metadata.version` 与 `package.json` 一致；每个 skill 都有 `references/INDEX.md` 且
 `SKILL.md` 指向它；`INDEX.md` 中的相对链接存在；topic 头部/概念文件列出的 `references/raw-doc/**` 路径
 （若该 skill 带快照）存在；全仓库 markdown 内部链接可解析；文档中不存在 `babylite/` 前缀或指向仓库外的
-相对路径；`raw-doc` 页数与 `_nav-index.md` 记录一致；`package.json` 名称/版本/`files`/`bin` 一致；
+相对路径；`raw-doc` 页数与 `_nav-index.md` 记录一致；`gamedev-cheatsheet` 概念文件名必须是无编号的 slug；`package.json` 名称/版本/`files`/`bin` 一致；
 `packageManager` 固定 pnpm、`pnpm-lock.yaml` 存在且没有混入 npm/yarn 锁文件；两份 README 互相链接；
 `CHANGELOG.md` 顶部版本等于 `package.json` 版本。
 
@@ -341,6 +412,7 @@ npx skills remove -g babylite                  # 卸载
 ### 改动前的检查清单
 
 - 改文档后必须重跑 `pnpm verify`，并人工抽查 3 个链接可达。
+- `gamedev-cheatsheet` 概念文件名/标题/链接只用 slug，不带编号（约定 18）。
 - 新增 API 事实必须同时在 `topics/` 与该主题的 `raw-doc` 源页中可查；只有 topics 有、raw-doc 没有的，视为待核实。
 - `gamedev-cheatsheet` 新增内容必须核对约定 15：只有自己的措辞，没有上游句子；源页链接在。
 - 不要在 `references/` 下新增二进制、图片或大规模冗余文件：skill 会在安装时整体复制。
@@ -353,5 +425,5 @@ npx skills remove -g babylite                  # 卸载
   上游更新快于本快照，以官方文档为准；本 skill 的价值是**离线与检索速度**，不是权威性。
 - **`gamedev-cheatsheet`** 概念出处为 Game Dev Cheat Sheet <https://gamedev-cheatsheet.com/>，
   作者 Nicolas Zullo，**无开放许可**：本仓库只收录自撰蒸馏与源链接，不转载原文（约定 15）。
-  蒸馏所依据的页面抓取日期为 2026-11-03。
+  蒸馏所依据的页面抓取日期为 2026-12-18。
 - 本仓库代码与整理内容以 MIT 许可发布（见 `LICENSE`）。

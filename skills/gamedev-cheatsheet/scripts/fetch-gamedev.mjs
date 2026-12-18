@@ -4,7 +4,11 @@
  *
  *   node scripts/fetch-gamedev.mjs            # → ../references/raw-doc/ (inside this skill)
  *   node scripts/fetch-gamedev.mjs --dir /tmp/snap
- *   node scripts/fetch-gamedev.mjs --check    # report what is stale, write nothing
+ *   node scripts/fetch-gamedev.mjs --check    # report missing/changed/extra pages, write nothing
+ *
+ * Snapshot files are named `<slug>.md` (no number prefix): upstream reorders its
+ * concepts, so the order number is display-only and lives in frontmatter. A normal
+ * fetch also removes local snapshot files whose slug is no longer on the home page.
  *
  * This script ships with the skill — it is the one file under `scripts/` that is
  * published — so an installed copy can refresh its own snapshot:
@@ -22,7 +26,7 @@
  * the site's static markup. If the site changes shape, the extraction fails loudly
  * instead of writing half-empty pages.
  */
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -176,7 +180,7 @@ function convert(html, { num, slug, category }) {
 
 function navIndex(entries) {
   const rows = entries.map(
-    (entry) => `| ${entry.num} · ${entry.title} | [${entry.num}-${entry.slug}.md](${entry.num}-${entry.slug}.md) | <${SITE}/concepts/${entry.slug}/> | ${entry.kicker} |`,
+    (entry) => `| ${entry.num} · ${entry.title} | [${entry.slug}.md](${entry.slug}.md) | <${SITE}/concepts/${entry.slug}/> | ${entry.kicker} |`,
   );
   return [
     `# Upstream navigation index (${entries.length} concepts)`,
@@ -216,28 +220,49 @@ for (const [i, card] of cards.entries()) {
 }
 
 if (checkOnly) {
-  // Compare against what would be written, ignoring the `fetched:` date line so a
-  // snapshot taken earlier today does not report as stale.
-  const stable = (md) => md.replace(/^fetched: ".*"$/m, 'fetched: ""');
-  const stale = entries.filter((entry) => {
-    const file = join(outDir, `${entry.num}-${entry.slug}.md`);
-    return !existsSync(file) || stable(readFileSync(file, 'utf8')) !== stable(entry.markdown);
-  });
-  console.log(
-    stale.length === 0
-      ? `fetch-gamedev: snapshot in ${outDir} is current`
-      : `fetch-gamedev: ${stale.length} page(s) missing or stale in ${outDir} (re-run without --check)`,
-  );
-  process.exit(stale.length === 0 ? 0 : 1);
+  // Compare against what would be written, ignoring the `fetched:` date line and the
+  // display-only `number:` line (upstream reorders concepts; the number is not identity).
+  const stable = (md) => md.replace(/^(?:fetched|number): ".*"$/gm, (line) => `${line.split(':')[0]}: ""`);
+  const problems = [];
+  for (const entry of entries) {
+    const file = join(outDir, `${entry.slug}.md`);
+    if (!existsSync(file)) problems.push(`missing: ${entry.slug}`);
+    else if (stable(readFileSync(file, 'utf8')) !== stable(entry.markdown)) {
+      problems.push(`changed: ${entry.slug}`);
+    }
+  }
+  if (existsSync(outDir)) {
+    const expected = new Set(entries.map((entry) => `${entry.slug}.md`));
+    for (const file of readdirSync(outDir).sort()) {
+      if (!file.endsWith('.md') || file === '_nav-index.md') continue;
+      if (!expected.has(file)) problems.push(`extra: ${file}`);
+    }
+  }
+  if (problems.length === 0) {
+    console.log(`fetch-gamedev: snapshot in ${outDir} is current`);
+    process.exit(0);
+  }
+  console.log(`fetch-gamedev: snapshot in ${outDir} differs from upstream (${problems.length}):`);
+  for (const problem of problems) console.log(`  - ${problem}`);
+  process.exit(1);
 }
 
 mkdirSync(outDir, { recursive: true });
+const expectedFiles = new Set(entries.map((entry) => `${entry.slug}.md`));
+const removed = [];
+for (const file of readdirSync(outDir).sort()) {
+  if (file.endsWith('.md') && file !== '_nav-index.md' && !expectedFiles.has(file)) {
+    rmSync(join(outDir, file));
+    removed.push(file);
+  }
+}
 for (const entry of entries) {
-  writeFileSync(join(outDir, `${entry.num}-${entry.slug}.md`), entry.markdown, 'utf8');
+  writeFileSync(join(outDir, `${entry.slug}.md`), entry.markdown, 'utf8');
 }
 writeFileSync(join(outDir, '_nav-index.md'), navIndex(entries), 'utf8');
 
 console.log(
-  `fetch-gamedev: wrote ${entries.length} pages + _nav-index.md → ${outDir}\n` +
-    `  git-ignored and excluded from the npm package: a personal copy, not a redistribution.`,
+  `fetch-gamedev: wrote ${entries.length} pages + _nav-index.md → ${outDir}` +
+    (removed.length > 0 && !quiet ? `\n  removed ${removed.length} stale file(s): ${removed.join(', ')}` : '') +
+    `\n  git-ignored and excluded from the npm package: a personal copy, not a redistribution.`,
 );

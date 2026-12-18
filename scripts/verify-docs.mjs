@@ -201,6 +201,16 @@ for (const relPath of markdownFiles.filter(
   }
 }
 
+// gamedev-cheatsheet concepts are identified by slug, never by upstream order
+// number (upstream reorders its list; AGENTS.md convention 18).
+const GD_CONCEPTS = 'skills/gamedev-cheatsheet/references/concepts/';
+for (const relPath of markdownFiles.filter((p) => p.startsWith(GD_CONCEPTS))) {
+  const base = relPath.slice(GD_CONCEPTS.length);
+  if (/^\d/.test(base)) {
+    fail('gamedev', `${relPath} must be named by slug, without a numeric prefix`);
+  }
+}
+
 // gamedev-cheatsheet.com has no reuse license (AGENTS.md convention 15). The fetched
 // snapshot may exist locally, but it must never enter git or the npm tarball; `files`
 // in package.json is a whitelist and would otherwise pull `skills/**` in wholesale.

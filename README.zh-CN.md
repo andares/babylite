@@ -12,7 +12,7 @@ agent 可以离线读取、grep，并按"跳数"逐层检索。
 | Skill | 回答什么问题 | 装了什么 |
 | --- | --- | --- |
 | [`babylite`](skills/babylite/SKILL.md) | "`@babylonjs/lite` 里哪个 API 能做这个效果？有什么坑？" | 官方 61 页文档快照 + 13 个主题的效果索引 |
-| [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "这个玩法机制怎么写？参数给多少？为什么手感不对？" | 34 个概念的蒸馏笔记（3D / 手感 / 系统 / 性能）+ Unity/Godot C# 对照 + 3 份清单 |
+| [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "这个玩法机制怎么写？参数给多少？为什么手感不对？" | 40 个概念的蒸馏笔记（3D / 手感 / 系统 / 性能）+ Unity/Godot C# 对照 + 3 份清单 |
 
 ```bash
 npx @andares/babylite install        # 两个 skill → ~/.agents/skills/<name>
@@ -29,7 +29,7 @@ npx @andares/babylite list           # 看看这个合集装了什么
 
 **`gamedev-cheatsheet`** —— 手感与性能问题要用数字回答，不是形容词：土狼时间 0.10–0.15 s、
 命中冻结 50–100 ms、一帧 16.67 ms、LOD 带 10% 迟滞带。
-<https://gamedev-cheatsheet.com/> 用 34 个概念 + 交互动画把这些讲清楚；
+<https://gamedev-cheatsheet.com/> 用 39 个概念 + 交互动画把这些讲清楚；
 本 skill 把它们蒸馏成**一概念一文件**的笔记（**自撰措辞，不转载原文**，见[版权](#版权与来源)），
 附引擎无关伪代码、默认数值、坑与自检。
 
@@ -51,7 +51,7 @@ skills/
     └── references/
         ├── INDEX.md             # 第 1 跳：症状/触发词 → 概念文件 + 关键数字
         ├── README.md            # 来源、蒸馏策略、刷新方式
-        ├── concepts/            # 第 2 跳：34 个概念笔记（数值、骨架、坑、自检）
+        ├── concepts/            # 第 2 跳：40 个概念笔记（数值、骨架、坑、自检）
         ├── engines/             # 第 3 跳：Unity / Godot C# 对照与例程
         └── checklists/          # 第 3 跳：帧预算、手感调参、性能复查
 bin/babylite.mjs                 # 安装器 CLI（把 skill 复制进 agent 的 skill 目录）
@@ -124,7 +124,7 @@ grep -n "thin instance\|大规模实例" skills/babylite/references/INDEX.md
 
 # gamedev-cheatsheet：用症状反查概念
 grep -n "跳跃\|jump\|buffer" skills/gamedev-cheatsheet/references/INDEX.md
-sed -n '1,40p' skills/gamedev-cheatsheet/references/concepts/10-coyote-time.md
+sed -n '1,40p' skills/gamedev-cheatsheet/references/concepts/coyote-time.md
 
 # gamedev-cheatsheet：可选，抓一份上游页面个人副本（git-ignored，不进包）
 node skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs
@@ -140,7 +140,7 @@ grep -rn "coyote" skills/gamedev-cheatsheet/references/raw-doc/
 | Skill | 依据 | 抓取/蒸馏日期 | 上游位置 |
 | --- | --- | --- | --- |
 | `babylite` | <https://doc.babylonjs.com/lite/> 左侧菜单全部页面，61 页 + `_nav-index.md` | 2026-08-29 | 每个 `raw-doc` 文件保留 `title` / `source` / `section` |
-| `gamedev-cheatsheet` | <https://gamedev-cheatsheet.com/> 的 34 个概念页 | 2026-11-03 | 每篇笔记末尾有源页 URL；逐字原文不随包分发 |
+| `gamedev-cheatsheet` | <https://gamedev-cheatsheet.com/> 的 39 个概念页 | 2026-12-18 | 每篇笔记末尾有源页 URL；逐字原文不随包分发 |
 
 **上游比快照快。** 本地查不到、或怀疑已变更时就去上游读；冲突以上游为准。
 `babylite` 的协议里写明了何时离开快照（本地没有；项目装的版本更新；想确认"现在支不支持"；用户要最新文档）。

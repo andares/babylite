@@ -4,7 +4,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| [compare.md](compare.md) | 34 个概念 → Unity / Godot API 名对照表，含关键差异 |
+| [compare.md](compare.md) | 40 个概念 → Unity / Godot API 名对照表，含关键差异 |
 | [unity.md](unity.md) | Unity（C#）小例程：移动、土狼时间、射线、命中冻结、对象池… |
 | [godot.md](godot.md) | Godot 4（C#）同题小例程 |
 

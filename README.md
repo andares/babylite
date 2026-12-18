@@ -12,7 +12,7 @@ entry point plus a `references/` pack that an agent can read offline, grep, and 
 | Skill | Answers | Ships |
 | --- | --- | --- |
 | [`babylite`](skills/babylite/SKILL.md) | "Which `@babylonjs/lite` API produces this effect, and what are the traps?" | snapshot of all 61 official Babylon Lite doc pages + a 13-topic effect index |
-| [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "How is this game mechanic built, what numbers should it use, why does it feel wrong?" | 34 distilled concept notes (3D, game feel, systems, performance) + Unity/Godot C# mappings + 3 checklists |
+| [`gamedev-cheatsheet`](skills/gamedev-cheatsheet/SKILL.md) | "How is this game mechanic built, what numbers should it use, why does it feel wrong?" | 40 distilled concept notes (3D, game feel, systems, performance) + Unity/Godot C# mappings + 3 checklists |
 
 ```bash
 npx @andares/babylite install        # both skills → ~/.agents/skills/<name>
@@ -29,7 +29,7 @@ skill ships the official docs offline plus an effect index, and corrects the cla
 
 **`gamedev-cheatsheet`** — game-feel and performance questions are answered with numbers, not adjectives:
 coyote time is 0.10–0.15 s, hit stop is 50–100 ms, a frame is 16.67 ms, LOD switches with a 10% hysteresis band.
-The concept atlas at <https://gamedev-cheatsheet.com/> collects 34 such concepts with interactive demos; this
+The concept atlas at <https://gamedev-cheatsheet.com/> collects 39 such concepts with interactive demos; this
 skill distils them into per-concept notes (**its own wording — the upstream text is not redistributed**, see
 [Copyright](#copyright-and-provenance)) with engine-neutral pseudocode, default values, pitfalls and self-checks.
 
@@ -51,7 +51,7 @@ skills/
     └── references/
         ├── INDEX.md             # hop 1: symptom/trigger words → concept file + key numbers
         ├── README.md            # provenance, distillation policy, how to refresh
-        ├── concepts/            # hop 2: 34 one-file notes (defaults, skeleton, pitfalls, self-check)
+        ├── concepts/            # hop 2: 40 one-file notes (defaults, skeleton, pitfalls, self-check)
         ├── engines/             # hop 3: Unity / Godot C# equivalents + comparison table
         └── checklists/          # hop 3: frame budget, game-feel tuning, performance review
 bin/babylite.mjs                 # installer CLI (copies skills into an agent's skill directory)
@@ -132,7 +132,7 @@ grep -n "thin instance\|大规模实例" skills/babylite/references/INDEX.md
 
 # gamedev-cheatsheet: find a concept from a symptom
 grep -n "跳跃\|jump\|buffer" skills/gamedev-cheatsheet/references/INDEX.md
-sed -n '1,40p' skills/gamedev-cheatsheet/references/concepts/10-coyote-time.md
+sed -n '1,40p' skills/gamedev-cheatsheet/references/concepts/coyote-time.md
 
 # gamedev-cheatsheet: optional personal snapshot of the upstream pages (git-ignored)
 node skills/gamedev-cheatsheet/scripts/fetch-gamedev.mjs
@@ -149,7 +149,7 @@ Inside a project that consumes `babylite`, **the most authoritative signature so
 | Skill | Based on | Captured | Where the upstream lives |
 | --- | --- | --- | --- |
 | `babylite` | every page in the left-hand menu of <https://doc.babylonjs.com/lite/> — 61 pages + `_nav-index.md` | 2026-08-29 | each `raw-doc` file keeps `title` / `source` / `section` |
-| `gamedev-cheatsheet` | 34 concept pages of <https://gamedev-cheatsheet.com/> | 2026-11-03 | each note links its source page; verbatim text is not shipped |
+| `gamedev-cheatsheet` | 39 concept pages of <https://gamedev-cheatsheet.com/> | 2026-12-18 | each note links its source page; verbatim text is not shipped |
 
 **Upstream moves faster than these snapshots.** When an API or a number is not found locally, or is suspected to
 have changed, read the upstream site — on conflict the upstream wins. `babylite`'s protocol lists exactly when to

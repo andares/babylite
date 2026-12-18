@@ -12,8 +12,8 @@
 
 ## 1. 移动 + 重力 + 土狼时间 + 输入缓冲
 
-把 [16](../concepts/16-acceleration-and-friction.md)、[10](../concepts/10-coyote-time.md)、
-[15](../concepts/15-input-buffering.md) 串在一个 `CharacterBody3D` 里。
+把 [acceleration-and-friction](../concepts/acceleration-and-friction.md)、[coyote-time](../concepts/coyote-time.md)、
+[input-buffering](../concepts/input-buffering.md) 串在一个 `CharacterBody3D` 里。
 
 ```csharp
 using Godot;
@@ -182,7 +182,7 @@ public partial class FollowCamera : Camera3D
 ```
 
 `HOffset` / `VOffset` 只影响 2D 投影，所以**玩法射线用 `GlobalPosition` 时完全不受抖动影响**——这是 Godot 做
-[12 screen-shake](../concepts/12-screen-shake.md) 的一个便利。
+[screen-shake](../concepts/screen-shake.md) 的一个便利。
 
 ## 6. 对象池（无内置，自己写）
 
@@ -263,14 +263,20 @@ private void OnEvent(string evt)
 
 | 概念 | Godot 4 做法 |
 | --- | --- |
-| [03 LOD](../concepts/03-level-of-detail.md) | `GeometryInstance3D.VisibilityRangeBegin/End` + `VisibilityRangeFadeMode` |
-| [04 视锥剔除](../concepts/04-frustum-culling.md) | 内置；`Camera3D.IsPositionInFrustum` 可手测 |
-| [07 四元数](../concepts/07-quaternions.md) | `Quaternion.Slerp` / `Basis.Slerp`；朝向常用 `LookAt(target)` |
-| [08 Z-fighting](../concepts/08-z-fighting.md) | `Camera3D.Near ≈ 0.1`；用 `Decal` 节点或几何抬升（无材质级 polygon offset） |
-| [22 A*](../concepts/22-pathfinding.md) | `NavigationAgent3D`（运行时）；网格用 `AStarGrid2D`（`Region` / `SetPointSolid` / `GetIdPath`） |
-| [23 粒子](../concepts/23-particle-system.md) | `GpuParticles3D` + `ParticleProcessMaterial`（`Amount`）；CPU 版 `CpuParticles3D` |
-| [24 固定步长](../concepts/24-fixed-timestep.md) | 物理写 `_PhysicsProcess`；`Engine.PhysicsTicksPerSecond = 60`；开启项目设置里的物理插值 |
-| [29 绘制调用](../concepts/29-draw-calls.md) | `MultiMeshInstance3D` + `MultiMesh`（每实例变换）；静态合批由渲染器内部处理 |
-| [33 图集](../concepts/33-texture-atlas.md) | `AtlasTexture`（区域视图）；打包自己做，注意边缘外扩 |
-| [34 流式加载](../concepts/34-chunk-streaming.md) | `ResourceLoader.LoadThreadedRequest` + `LoadThreadedGetStatus`；后台线程 `WorkerThreadPool` |
-| [28 帧预算](../concepts/28-frame-budget.md) | `Performance.GetMonitor(Performance.Monitor.TimeProcess)`、`Engine.GetFramesPerSecond()` |
+| [LOD](../concepts/level-of-detail.md) | `GeometryInstance3D.VisibilityRangeBegin/End` + `VisibilityRangeFadeMode` |
+| [视锥剔除](../concepts/frustum-culling.md) | 内置；`Camera3D.IsPositionInFrustum` 可手测 |
+| [四元数](../concepts/quaternions.md) | `Quaternion.Slerp` / `Basis.Slerp`；朝向常用 `LookAt(target)` |
+| [Z-fighting](../concepts/z-fighting.md) | `Camera3D.Near ≈ 0.1`；用 `Decal` 节点或几何抬升（无材质级 polygon offset） |
+| [A*](../concepts/pathfinding.md) | `NavigationAgent3D`（运行时）；网格用 `AStarGrid2D`（`Region` / `SetPointSolid` / `GetIdPath`） |
+| [粒子](../concepts/particle-system.md) | `GpuParticles3D` + `ParticleProcessMaterial`（`Amount`）；CPU 版 `CpuParticles3D` |
+| [固定步长](../concepts/fixed-timestep.md) | 物理写 `_PhysicsProcess`；`Engine.PhysicsTicksPerSecond = 60`；开启项目设置里的物理插值 |
+| [绘制调用](../concepts/draw-calls.md) | `MultiMeshInstance3D` + `MultiMesh`（每实例变换）；静态合批由渲染器内部处理 |
+| [图集](../concepts/texture-atlas.md) | `AtlasTexture`（区域视图）；打包自己做，注意边缘外扩 |
+| [UV 映射](../concepts/uv-mapping.md) | `SurfaceTool.SetUV(...)`；`ArrayMesh.AddSurfaceFromArrays` 用 `Mesh.ArrayType.TexUV` |
+| [纹理过滤](../concepts/texture-filtering.md) | `BaseMaterial3D.TextureFilter` 选 Nearest / Linear；像素画 Nearest + 关 mipmap |
+| [Mipmap](../concepts/mipmaps.md) | `Image.GenerateMipmaps()`；材质 `TextureFilter` 选带 Mipmaps / Anisotropic 的档位 |
+| [精灵表动画](../concepts/sprite-sheet-animation.md) | `AnimatedSprite2D` + `SpriteFrames`；或 `AtlasTexture` 手动切帧 |
+| [法线贴图](../concepts/normal-map.md) | `BaseMaterial3D.NormalEnabled` + `NormalTexture` / `NormalScale`；纹理导入设 Normal Map |
+| [PBR 贴图](../concepts/pbr-maps.md) | `StandardMaterial3D` / `ORMMaterial3D`：`AlbedoTexture`、`RoughnessTexture`、`MetallicTexture`、`AOTexture` |
+| [流式加载](../concepts/chunk-streaming.md) | `ResourceLoader.LoadThreadedRequest` + `LoadThreadedGetStatus`；后台线程 `WorkerThreadPool` |
+| [帧预算](../concepts/frame-budget.md) | `Performance.GetMonitor(Performance.Monitor.TimeProcess)`、`Engine.GetFramesPerSecond()` |
