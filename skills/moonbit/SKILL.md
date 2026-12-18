@@ -3,7 +3,7 @@ name: moonbit
 description: "Use when writing, reviewing, debugging, refactoring, or automating MoonBit code and projects (MoonBit 1.0 RC / moon 0.1.2026.x): .mbt, .mbtx, .mbt.md files; moon.mod, moon.pkg, moon.work manifests; moon / moonx / moonc / moon ide commands; wasm, wasm-gc, js, native targets; core library APIs, tests and snapshots, error handling (suberror / raise / try / catch), traits and derive, FFI (extern C/JS/Wasm), async core/async, script-mode automation, JSON pattern matching, lexscan and bitstring parsing, moon prove. Prefer this over web searching for offline MoonBit syntax, toolchain, package-layout, and diagnostic facts."
 whenToUse: "Any task that reads, writes, reviews, migrates, or automates MoonBit code or projects, or that asks which moon command, manifest field, core API, or diagnostic fix to use."
 metadata:
-  version: "2.0.2"
+  version: "2.1.0"
   docs-snapshot: "2026-12-18"
   upstream: "https://docs.moonbitlang.com/"
 ---

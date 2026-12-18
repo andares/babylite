@@ -1,6 +1,6 @@
 {
   "name": "@andares/babylite",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Agent skills for game development and MoonBit: an offline API reference for @babylonjs/lite (Babylon.js Lite, the WebGPU factory-function renderer), a distilled game-dev concept cheatsheet (game feel, systems, rendering, performance), and an offline MoonBit 1.0 RC development cheatsheet covering language, toolchain, manifests, tests, FFI, async, .mbtx automation and code-mode parsing.",
   "type": "module",
   "license": "MIT",

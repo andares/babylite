@@ -4,6 +4,11 @@ Release history for `@andares/babylite`, newest first. `pnpm release <bump>`
 prepends the section for each release — the commit subjects since the previous
 tag — so this file and the GitHub Release always cover the same range.
 
+## [2.1.0] - 2026-12-18
+
+- feat: add moonbit development cheatsheet skill
+- chore(gamedev-cheatsheet): sync upstream and switch concepts to slug-only names
+
 ## [2.0.2] - 2026-11-12
 
 - feat: route pnpm release through CI
